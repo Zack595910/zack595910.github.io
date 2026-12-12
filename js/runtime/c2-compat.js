@@ -76,7 +76,7 @@
                 var r = ui.Window.Create({
                     title: String(title || 'C2 Window'),
                     width: w | 0 || 420, height: h | 0 || 320,
-                    ecosystem: 'c2', icon: '[2]', className: 'c2'
+                    ecosystem: 'c2', icon: 'code', className: 'c2'
                 });
                 if (r.status !== S.OK) { return null; }
                 windows[r.value.id] = r.value;

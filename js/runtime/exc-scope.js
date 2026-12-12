@@ -313,7 +313,7 @@
             var title = o.title || '输入';
             var svc = G.EznK.Service && G.EznK.Service.window;
             var created = svc
-                ? svc.open({ title: title, width: 420, height: 190, icon: '✏️' })
+                ? svc.open({ title: title, width: 420, height: 190, icon: 'edit' })
                 : ui.Window.Create({ title: title, width: 420, height: 190 });
             if (created.status !== S.OK) { return false; }
             var w2 = created.value;
@@ -366,7 +366,7 @@
             confirm: function (message, onOk, onCancel) {
                 var svc = G.EznK.Service && G.EznK.Service.window;
                 var created = svc
-                    ? svc.open({ title: '确认', width: 400, height: 170, icon: '❓' })
+                    ? svc.open({ title: '确认', width: 400, height: 170, icon: 'help' })
                     : ui.Window.Create({ title: '确认', width: 400, height: 170 });
                 if (created.status !== S.OK) { return false; }
                 var w2 = created.value;
