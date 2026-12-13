@@ -147,28 +147,41 @@
     }
 
     /**
-     * clearAll() - 清空全部通知
-     *
-     * 之前只清掉浮动 toast，没有清 state.history，所以通知中心里的
-     * 历史条目一直在，看起来"点清除没反应"。现在两处都清，并把
-     * 清空结果写回配置盘（服务层的 clear）。
+     * clearAll() - 清掉浮动 toast（保留历史归档）。
+     *   这是 PTD/Windows 的语义：toast 是"正在屏幕上的提示"，
+     *   历史是"通知中心里的归档"，两者是分开的。
+     *   要连历史一起清，用 clearHistory()。
      */
     function clearAll() {
-        /* 1) 浮动 toast */
         state.toasts.forEach(function (t) { if (t.timer) { TIME.cancel(t.timer); } });
         state.toasts = [];
+        repaintAll();
+        return CORE.ok(true);
+    }
 
-        /* 2) 历史记录 */
+    /**
+     * clearHistory() - 清空通知中心的历史归档（并落盘）。
+     *   通知中心的「全部清除」按钮调用这个。
+     */
+    function clearHistory() {
         state.history = [];
-
-        /* 3) 落盘（避免刷新后又冒出来） */
         try {
             var svc = G.EznK.Service && G.EznK.Service.notify;
             if (svc && typeof svc.clear === 'function') { svc.clear(); }
             else if (svc && typeof svc.save === 'function') { svc.save([]); }
         } catch (_) {}
+        repaintAll();
+        return CORE.ok(true);
+    }
 
-        /* 4) 重绘：通知面板和任务栏徽标都要更新 */
+    /** clearEverything() - toast + 历史都清（兼容旧调用） */
+    function clearEverything() {
+        clearAll();
+        return clearHistory();
+    }
+
+    /** 统一的界面刷新 */
+    function repaintAll() {
         if (state.surface) { state.surface.invalidate(); }
         if (state.panel && state.panel.invalidate) {
             state.panel.invalidate();
@@ -179,8 +192,6 @@
             var tb = G.EznK.Shell && G.EznK.Shell.taskbar;
             if (tb && typeof tb.invalidate === 'function') { tb.invalidate(); }
         } catch (_) {}
-
-        return CORE.ok(true);
     }
 
     function unread() {
@@ -258,7 +269,8 @@
             /* 点"全部清除"按钮 */
             var br = clearBtnRect();
             if (lx >= br.x && lx <= br.x + br.w && ly >= br.y && ly <= br.y + br.h) {
-                clearAll();
+                /* 面板上的"全部清除"清的是历史归档 */
+                clearHistory();
                 close();
                 return;
             }
@@ -298,7 +310,7 @@
         GDI.SelectObject(surface.dc, RES.font('small'));
         GDI.SetTextColor(surface.dc, hov ? '#ffffff' : t.text);
         GDI.SetTextAlign(surface.dc, 'center');
-        GDI.DrawText(surface.dc, '🗑 全部清除', br.x, br.y + 4, br.w);
+        GDI.DrawText(surface.dc, '全部清除', br.x, br.y + 4, br.w);
         GDI.SetTextAlign(surface.dc, 'left');
 
         var list = state.history.slice(-8).reverse();
@@ -347,6 +359,8 @@
     NC.toast = push;
     NC.remove = remove;
     NC.clearAll = clearAll;
+    NC.clearHistory = clearHistory;
+    NC.clearEverything = clearEverything;
     NC.unread = unread;
     NC.history = history;
     NC.toggle = toggle;

@@ -1,29 +1,29 @@
 /* =====================================================================
- * EZNT - Ecosystem Native Technology
+ * EZNT Ecosystem Native Technology
  * EznK 架构 | L5 外壳层
  *
- *   文件    : js/shell/windows-control.js
+ * 文件 : js/shell/windowscontrol.js
  *   模块    : EznK.Shell.windowsControl
  *   层级    : L5 外壳层
  *
- * ---------------------------------------------------------------------
- * 控制面板（Windows Control）—— 完全对应 PTD.html 的功能
- * ---------------------------------------------------------------------
- *   PTD 的控制面板结构：
- *     顶栏   ：主页 / 视图切换（类别·大图标·小图标）/ 搜索框
- *     左栏   ：主页 + 8 个类别
- *     内容区 ：类别卡片 / 大图标 / 小图标 / 搜索结果 / 单项详情
+ * 
+ * 控制面板Windows Control—— 完全对应 PTD.html 的功能
+ * 
+ * PTD 的控制面板结构
+ * 顶栏 主页 / 视图切换类别·大图标·小图标/ 搜索框
+ * 左栏 主页 + 8 个类别
+ * 内容区 类别卡片 / 大图标 / 小图标 / 搜索结果 / 单项详情
  *
- *   8 个类别：
+ * 8 个类别
  *     系统和安全 / 网络和 Internet / 硬件和声音 / 程序
  *     用户帐户 / 外观和个性化 / 时钟和区域 / 轻松使用
  *
- *   16 个功能项，其中「个性化」提供 PTD 的完整能力：
+ * 16 个功能项其中「个性化」提供 PTD 的完整能力
  *     桌面背景颜色、上传图片壁纸、上传视频壁纸、
- *     窗口颜色、屏幕保护程序（无·气泡·星空·代码雨·时钟）、
+ * 窗口颜色、屏幕保护程序无·气泡·星空·代码雨·时钟、
  *     主题切换
  *
- *   所有绘制通过 Ezn32 UI 完成，所有持久化通过存储网关。
+ * 所有绘制通过 Ezn32 UI 完成所有持久化通过存储网关。
  * ===================================================================== */
 
 (function (root) {
@@ -48,38 +48,38 @@
     function St() { return G.EznK.Platform.Storage; }
 
     /* =================================================================
-     * 1. 数据结构（对齐 PTD）
+ * 1. 数据结构对齐 PTD
      * ============================================================== */
 
     var CATS = [
-        { id: 'system',     icon: '🛡️', key: 'cp.cat.system' },
-        { id: 'network',    icon: '🌐', key: 'cp.cat.network' },
-        { id: 'hardware',   icon: '🔊', key: 'cp.cat.hardware' },
-        { id: 'programs',   icon: '📦', key: 'cp.cat.programs' },
-        { id: 'user',       icon: '👤', key: 'cp.cat.user' },
-        { id: 'appearance', icon: '🎨', key: 'cp.cat.appearance' },
-        { id: 'clock',      icon: '⏰', key: 'cp.cat.clock' },
-        { id: 'ease',       icon: '♿', key: 'cp.cat.ease' }
+        { id: 'system',     icon: 'shield', key: 'cp.cat.system' },
+        { id: 'network',    icon: 'network', key: 'cp.cat.network' },
+        { id: 'hardware',   icon: 'speaker', key: 'cp.cat.hardware' },
+        { id: 'programs',   icon: 'package', key: 'cp.cat.programs' },
+        { id: 'user',       icon: 'user', key: 'cp.cat.user' },
+        { id: 'appearance', icon: 'palette', key: 'cp.cat.appearance' },
+        { id: 'clock',      icon: 'clock', key: 'cp.cat.clock' },
+        { id: 'ease',       icon: 'access', key: 'cp.cat.ease' }
     ];
 
     var ITEMS = [
-        { id: 'security',    icon: '🛡️', cat: 'system',     key: 'cp.item.security' },
-        { id: 'backup',      icon: '💾', cat: 'system',     key: 'cp.item.backup' },
-        { id: 'storage',     icon: '💿', cat: 'system',     key: 'cp.item.storage' },
-        { id: 'network',     icon: '🌐', cat: 'network',    key: 'cp.item.network' },
-        { id: 'internet',    icon: '🌍', cat: 'network',    key: 'cp.item.internet' },
-        { id: 'sound',       icon: '🔊', cat: 'hardware',   key: 'cp.item.sound' },
-        { id: 'display',     icon: '🖥️', cat: 'hardware',   key: 'cp.item.display' },
-        { id: 'device',      icon: '🖨️', cat: 'hardware',   key: 'cp.item.device' },
-        { id: 'power',       icon: '🔋', cat: 'hardware',   key: 'cp.item.power' },
-        { id: 'programs',    icon: '📦', cat: 'programs',   key: 'cp.item.programs' },
-        { id: 'python',      icon: '🐍', cat: 'programs',   key: 'cp.item.python' },
-        { id: 'fileassoc',   icon: '🔗', cat: 'programs',   key: 'cp.item.fileassoc' },
-        { id: 'user',        icon: '👤', cat: 'user',       key: 'cp.item.user' },
-        { id: 'personalize', icon: '🎨', cat: 'appearance', key: 'cp.item.personalize' },
-        { id: 'theme',       icon: '🎭', cat: 'appearance', key: 'cp.item.theme' },
-        { id: 'date',        icon: '⏰', cat: 'clock',      key: 'cp.item.date' },
-        { id: 'ease',        icon: '♿', cat: 'ease',       key: 'cp.item.ease' }
+        { id: 'security',    icon: 'shield', cat: 'system',     key: 'cp.item.security' },
+        { id: 'backup',      icon: 'save', cat: 'system',     key: 'cp.item.backup' },
+        { id: 'storage',     icon: 'drive', cat: 'system',     key: 'cp.item.storage' },
+        { id: 'network',     icon: 'network', cat: 'network',    key: 'cp.item.network' },
+        { id: 'internet',    icon: 'network', cat: 'network',    key: 'cp.item.internet' },
+        { id: 'sound',       icon: 'speaker', cat: 'hardware',   key: 'cp.item.sound' },
+        { id: 'display',     icon: 'computer', cat: 'hardware',   key: 'cp.item.display' },
+        { id: 'device',      icon: 'file', cat: 'hardware',   key: 'cp.item.device' },
+        { id: 'power',       icon: 'battery', cat: 'hardware',   key: 'cp.item.power' },
+        { id: 'programs',    icon: 'package', cat: 'programs',   key: 'cp.item.programs' },
+        { id: 'python',      icon: 'python', cat: 'programs',   key: 'cp.item.python' },
+        { id: 'fileassoc',   icon: 'app', cat: 'programs',   key: 'cp.item.fileassoc' },
+        { id: 'user',        icon: 'user', cat: 'user',       key: 'cp.item.user' },
+        { id: 'personalize', icon: 'palette', cat: 'appearance', key: 'cp.item.personalize' },
+        { id: 'theme',       icon: 'palette', cat: 'appearance', key: 'cp.item.theme' },
+        { id: 'date',        icon: 'clock', cat: 'clock',      key: 'cp.item.date' },
+        { id: 'ease',        icon: 'access', cat: 'ease',       key: 'cp.item.ease' }
     ];
 
     var ITEM_LABELS = {
@@ -129,8 +129,8 @@
     /**
      * makeClickable(ctl, onClick)
      *   给裸 ui.Control 加上鼠标点击支持。
-     *   Control 基类不处理点击，所有自绘控件（色块、卡片、图标格）
-     *   都必须经过这里，否则"点了没反应"。
+ * Control 基类不处理点击所有自绘控件色块、卡片、图标格
+ * 都必须经过这里否则"点了没反应"。
      */
     function makeClickable(ctl, onClick) {
         ctl.cursor = 'pointer';
@@ -172,7 +172,7 @@
             GDI.DrawRect(dc, 0, 0, c.width, c.height, t.border, 1);
             GDI.SelectObject(dc, RES.font('iconLarge'));
             GDI.SetTextColor(dc, t.text);
-            GDI.DrawText(dc, o.icon, 12, 10);
+            RES.drawIcon(dc, o.icon, 12, 10, 22);
 
             GDI.SelectObject(dc, RES.font('uiBold'));
             GDI.SetTextColor(dc, t.accent);
@@ -186,8 +186,8 @@
         c.onClick = o.onClick;
         c.cursor = 'pointer';
         c.focusable = true;
-        /* 卡片是普通 Control，必须自己实现点击处理：
-         * 按下并在同一卡片上抬起才算一次点击（与 Button 的行为一致）。 */
+ /* 卡片是普通 Control必须自己实现点击处理
+ * 按下并在同一卡片上抬起才算一次点击与 Button 的行为一致。 */
         c.onControlMessage = function (msg) {
             if (msg.type === 'mouseenter') { c.hover = true; c.invalidate(); return 'hover'; }
             if (msg.type === 'mouseleave') { c.hover = false; c.invalidate(); return 'lhover'; }
@@ -262,15 +262,15 @@
         var host = st.host;
         var pad = 12;
 
-        /* 详情页优先级最高：进入某个功能页后不能被类别视图覆盖 */
+ /* 详情页优先级最高进入某个功能页后不能被类别视图覆盖 */
         if (st.detail) {
             BUILDERS[st.detail] ? BUILDERS[st.detail](host, pad) : null;
             return;
         }
 
         if (st.view === 'category' && !st.category) {
-            /* 类别卡片：按 PTD 的 2 列网格排布；窗口过矮时只画能放下的行，
-             * 并启用滚轮滚动（对应 PTD 的 overflow: auto）。 */
+ /* 类别卡片按 PTD 的 2 列网格排布窗口过矮时只画能放下的行
+ * 并启用滚轮滚动对应 PTD 的 overflow: auto。 */
             var ROW_H = 76;
             var top = 30;
             var availH = host.height - top - 8;
@@ -302,7 +302,7 @@
             }
             /* 滚轮滚动类别网格 */
             host._onWheel = function (deltaY) {
-                var next = host._catScroll + (deltaY > 0 ? 1 : -1);
+                var next = host._catScroll + (deltaY > 0 ? 1 : 1);
                 next = Math.max(0, Math.min(maxScroll, next));
                 if (next !== host._catScroll) { host._catScroll = next; render(); }
             };
@@ -312,7 +312,7 @@
         if (st.category) {
             var cat = null;
             for (var i = 0; i < CATS.length; i++) { if (CATS[i].id === st.category) { cat = CATS[i]; } }
-            sectionTitle(host, (cat ? cat.icon + '  ' + catLabel(cat) : ''), pad);
+            sectionTitle(host, (cat ? catLabel(cat) : ''), pad);
             var list = ITEMS.filter(function (it) { return it.cat === st.category; });
             list.forEach(function (it, i) {
                 host.addChild(cardControl({
@@ -367,7 +367,7 @@
                 GDI.SelectObject(dc, RES.font(st.view === 'large' ? 'iconHuge' : 'iconLarge'));
                 GDI.SetTextColor(dc, t.text);
                 GDI.SetTextAlign(dc, 'center');
-                GDI.DrawText(dc, it.icon, 0, 6, cell.width - 2);
+                RES.drawIcon(dc, it.icon, (cell.width - 32) / 2, 6, 32);
                 GDI.SelectObject(dc, RES.font('small'));
                 GDI.SetTextColor(dc, t.text);
                 GDI.DrawTextTruncated(dc, itemLabel(it), 4, st.view === 'large' ? 66 : 46, cell.width - 8);
@@ -378,7 +378,7 @@
         });
         }
 
-    /** render() - 渲染并立即重绘，确保界面与状态一致 */
+ /** render() 渲染并立即重绘确保界面与状态一致 */
     function render() {
         renderViews();
         if (st.host) { st.host.invalidate(); }
@@ -409,11 +409,11 @@
 
     var BUILDERS = {};
 
-    /* ---- 5.1 个性化（PTD 完整版） ---- */
+ /* 5.1 个性化PTD 完整版 */
     BUILDERS.personalize = function (host, pad) {
         var wall = G.EznK.Service && G.EznK.Service.wallpaper;
 
-        sectionTitle(host, '🎨  ' + T('pers.title', '个性化'), pad);
+        sectionTitle(host, '' + T('pers.title', '个性化'), pad);
         var y = 32;
 
         /* 桌面背景颜色 */
@@ -445,9 +445,9 @@
         y += 44;
 
         buttonRow(host, [
-            { text: '📤  ' + T('pers.uploadImage', '上传图片壁纸'), w: 160, onClick: function () { wall.pickImage().then(function (r) { afterWallpaper(r); }); } },
-            { text: '🎬  ' + T('pers.uploadVideo', '上传视频壁纸'), w: 160, onClick: function () { wall.pickVideo().then(function (r) { afterWallpaper(r); }); } },
-            { text: '🚫  ' + T('pers.clearWallpaper', '清除壁纸'), w: 130, onClick: function () { wall.setColor('#0078D4'); render(); } }
+            { text: '' + T('pers.uploadImage', '上传图片壁纸'), w: 160, onClick: function () { wall.pickImage().then(function (r) { afterWallpaper(r); }); } },
+            { text: '' + T('pers.uploadVideo', '上传视频壁纸'), w: 160, onClick: function () { wall.pickVideo().then(function (r) { afterWallpaper(r); }); } },
+            { text: '' + T('pers.clearWallpaper', '清除壁纸'), w: 130, onClick: function () { wall.setColor('#0078D4'); render(); } }
         ], y);
         y += 40;
 
@@ -472,9 +472,9 @@
             };
             makeClickable(sw, function () {
                 var th = svc().theme;
-                /* 之前这里调 th.set(th.get().value.name) —— 传的是当前主题名，
-                 * 等于什么都没改，所以"窗口颜色"点了没反应。
-                 * 正确做法：把色块的颜色设为窗口强调色。 */
+ /* 之前这里调 th.set(th.get().value.name) —— 传的是当前主题名
+ * 等于什么都没改所以"窗口颜色"点了没反应。
+ * 正确做法把色块的颜色设为窗口强调色。 */
                 if (th && typeof th.setAccent === 'function') {
                     var r = th.setAccent(c);
                     if (r.status !== S.OK) {
@@ -548,11 +548,11 @@
         y += 34;
 
         buttonRow(host, [
-            { text: '▶  预览', w: 100, variant: 'primary', onClick: function () {
+            { text: '预览', w: 100, variant: 'primary', onClick: function () {
                 if (ss) { ss.preview(); }
                 setName('正在预览屏幕保护程序，移动鼠标或按任意键退出');
             } },
-            { text: '✔  应用', w: 100, onClick: function () {
+            { text: '应用', w: 100, onClick: function () {
                 var v = parseInt(timeoutField.getValue(), 10);
                 if (ss) {
                     ss.apply();
@@ -560,7 +560,7 @@
                 }
                 setName(T('pers.screensaverApplied', '屏幕保护程序已应用'));
             } },
-            { text: '⏹  停止', w: 100, onClick: function () { if (ss) { ss.stop(); } } }
+            { text: '停止', w: 100, onClick: function () { if (ss) { ss.stop(); } } }
         ], y);
         y += 40;
 
@@ -576,13 +576,13 @@
         }
     };
 
-    /* ---- 5.2 主题 ---- */
+ /* 5.2 主题 */
     BUILDERS.theme = function (host, pad) {
-        sectionTitle(host, '🎭  ' + T('pers.theme', '主题'), pad);
+        sectionTitle(host, '' + T('pers.theme', '主题'), pad);
         var th = svc().theme;
         var names = RES.themeNames().value || ['default'];
         var cur = (th && th.get && th.get().status === S.OK) ? th.get().value.name : 'default';
-        /* 主题名以 theme 服务为准：default / light / highContrast */
+ /* 主题名以 theme 服务为准default / light / highContrast */
         var LAB = {
             'default': '深色（默认）',
             'light': '浅色',
@@ -609,9 +609,9 @@
         infoLines(host, [['当前主题', LAB[cur] || cur]], y);
     };
 
-    /* ---- 5.3 显示 ---- */
+ /* 5.3 显示 */
     BUILDERS.display = function (host, pad) {
-        sectionTitle(host, '🖥️  ' + T('disp.title', '显示'), pad);
+        sectionTitle(host, '' + T('disp.title', '显示'), pad);
         var resSvc = svc().resolution;
         var info = (resSvc && resSvc.get) ? resSvc.get().value : {};
         var y = infoLines(host, [
@@ -628,28 +628,28 @@
         ], y);
     };
 
-    /* ---- 5.4 日期时间 ---- */
+ /* 5.4 日期时间 */
     BUILDERS.date = function (host, pad) {
-        sectionTitle(host, '⏰  ' + T('dt.title', '日期和时间'), pad);
+        sectionTitle(host, '' + T('dt.title', '日期和时间'), pad);
         var now = new Date();
         var y = infoLines(host, [
             ['日期', now.toLocaleDateString('zh-CN')],
             ['时间', now.toLocaleTimeString('zh-CN')],
             ['时区', Intl.DateTimeFormat().resolvedOptions().timeZone || '系统时区'],
-            ['UTC 偏移', 'UTC' + (now.getTimezoneOffset() > 0 ? '-' : '+') + Math.abs(now.getTimezoneOffset() / 60)]
+            ['UTC 偏移', 'UTC' + (now.getTimezoneOffset() > 0 ? '' : '+') + Math.abs(now.getTimezoneOffset() / 60)]
         ], 34);
         host.addChild(new ui.controls.Button({
             x: pad, y: y, width: 110, height: 28, text: '刷新', onClick: function () { render(); }
         }));
     };
 
-    /* ---- 5.5 存储空间 ---- */
+ /* 5.5 存储空间 */
     BUILDERS.storage = function (host, pad) {
-        sectionTitle(host, '💿  ' + T('sm.title', '存储管理'), pad);
+        sectionTitle(host, '' + T('sm.title', '存储管理'), pad);
         var ST = St();
         var info = ST.info().value;
         var y = infoLines(host, [
-            ['存储后端', info.backend + (info.degraded ? '（降级）' : '')],
+            ['存储后端', info.backend + (info.degraded ? '降级）' : '')],
             ['记录数', String(info.records)]
         ], 34);
         ST.usage().then(function (r) {
@@ -674,21 +674,21 @@
         });
         y += 84;
         buttonRow(host, [
-            { text: '🗑️  清空回收站', w: 140, variant: 'danger', onClick: function () {
+            { text: '清空回收站', w: 140, variant: 'danger', onClick: function () {
                 var fs = svc().file;
                 if (fs) { fs.emptyTrash().then(function (r) { setName('回收站已清空：' + (r.value || 0) + ' 项'); render(); }); }
             } },
-            { text: '🔄  刷新', w: 110, onClick: function () { render(); } }
+            { text: '刷新', w: 110, onClick: function () { render(); } }
         ], y);
     };
 
-    /* ---- 5.6 备份和还原 ---- */
+ /* 5.6 备份和还原 */
     BUILDERS.backup = function (host, pad) {
-        sectionTitle(host, '💾  ' + T('bm.title', '系统备份'), pad);
+        sectionTitle(host, '' + T('bm.title', '系统备份'), pad);
         var bm = svc().backup;
         var y = 34;
         buttonRow(host, [
-            { text: '💾  创建备份', w: 130, variant: 'primary', onClick: function () {
+            { text: '创建备份', w: 130, variant: 'primary', onClick: function () {
                 if (!bm) { return; }
                 setName('正在创建备份…');
                 bm.capture({ name: '手动备份 ' + new Date().toISOString().slice(0, 19) })
@@ -701,7 +701,7 @@
                         render();
                     });
             } },
-            { text: '♻️  创建还原点', w: 140, onClick: function () {
+            { text: '创建还原点', w: 140, onClick: function () {
                 var rs = G.EznK.Kernel.restore;
                 if (rs) {
                     rs.createRestorePoint('手动还原点');
@@ -709,7 +709,7 @@
                     render();
                 }
             } },
-            { text: '🔄  刷新', w: 100, onClick: function () { render(); } }
+            { text: '刷新', w: 100, onClick: function () { render(); } }
         ], y);
         y += 40;
 
@@ -722,7 +722,7 @@
                     var t = RES.theme().value;
                     GDI.SelectObject(dc, RES.font('ui'));
                     GDI.SetTextColor(dc, t.text);
-                    GDI.DrawText(dc, '完整备份（' + list.length + '）', 0, 0);
+                    GDI.DrawText(dc, '完整备份（' + list.length + '', 0, 0);
                     GDI.SetTextColor(dc, t.textSecondary);
                     if (!list.length) { GDI.DrawText(dc, '暂无备份', 0, 24); }
                     list.slice(0, 6).forEach(function (b, i) {
@@ -734,15 +734,15 @@
         }
     };
 
-    /* ---- 5.7 安全 ---- */
+ /* 5.7 安全 */
     BUILDERS.security = function (host, pad) {
-        sectionTitle(host, '🛡️  ' + T('sec.title', '安全和维护'), pad);
+        sectionTitle(host, '' + T('sec.title', '安全和维护'), pad);
         var pol = G.EznK.Kernel.policy;
         var pw = pol && pol.getPolicy ? pol.getPolicy('AllowNetwork') : null;
         var net = G.EznK.Platform.Net;
         var online = net ? net.isOnline() : { value: false };
         infoLines(host, [
-            ['总体状态', '✅ 良好'],
+            ['总体状态', '良好'],
             ['网络防火墙', '已启用'],
             ['系统更新', '已是最新'],
             ['网络连接', online.value ? '已连接' : '未连接'],
@@ -750,20 +750,20 @@
         ], 34);
     };
 
-    /* ---- 5.8 网络 ---- */
+ /* 5.8 网络 */
     BUILDERS.network = function (host, pad) {
-        sectionTitle(host, '🌐  ' + T('net.title', '网络和共享中心'), pad);
+        sectionTitle(host, '' + T('net.title', '网络和共享中心'), pad);
         var net = G.EznK.Platform.Net;
         var online = net ? net.isOnline() : { value: false };
         infoLines(host, [
-            ['连接状态', online.value ? '✅ 已连接' : '❌ 未连接'],
+            ['连接状态', online.value ? '已连接' : '未连接'],
             ['连接类型', '浏览器网络'],
             ['当前地址', String(location.protocol) + '//' + String(location.host || location.pathname)]
         ], 34);
     };
 
     BUILDERS.internet = function (host, pad) {
-        sectionTitle(host, '🌍  Internet 选项', pad);
+        sectionTitle(host, 'Internet 选项', pad);
         infoLines(host, [
             ['协议', location.protocol],
             ['User Agent', (navigator.userAgent || '').slice(0, 60)],
@@ -772,25 +772,25 @@
         ], 34);
     };
 
-    /* ---- 5.9 声音 ---- */
+ /* 5.9 声音 */
     BUILDERS.sound = function (host, pad) {
-        sectionTitle(host, '🔊  ' + T('snd.title', '声音'), pad);
+        sectionTitle(host, '' + T('snd.title', '声音'), pad);
         var media = G.EznK.Platform.Media;
         infoLines(host, [['音量', '系统默认']], 34);
         buttonRow(host, [
-            { text: '🔊  播放测试音', w: 140, onClick: function () {
+            { text: '播放测试音', w: 140, onClick: function () {
                 if (media) { media.beep(660, 150); setName('已播放测试音'); }
             } }
         ], 76);
     };
 
-    /* ---- 5.10 设备 ---- */
+ /* 5.10 设备 */
     BUILDERS.device = function (host, pad) {
-        sectionTitle(host, '🖨️  设备和打印机', pad);
+        sectionTitle(host, '设备和打印机', pad);
         var media = G.EznK.Platform.Media;
         var y = 34;
         buttonRow(host, [
-            { text: '🔍  扫描设备', w: 120, onClick: function () {
+            { text: '扫描设备', w: 120, onClick: function () {
                 if (media) {
                     media.listDevices().then(function (r) {
                         var d = r.status === S.OK ? r.value : { video: [], audioIn: [], audioOut: [] };
@@ -798,7 +798,7 @@
                     });
                 }
             } },
-            { text: '📷  打开摄像头', w: 140, onClick: function () {
+            { text: '打开摄像头', w: 140, onClick: function () {
                 var dm = G.EznK.Apps.deviceManager;
                 if (dm) { dm.open(); }
             } }
@@ -807,24 +807,24 @@
         infoLines(host, [['提示', '点击"扫描设备"枚举浏览器可访问的媒体设备']], y);
     };
 
-    /* ---- 5.11 电源 ---- */
+ /* 5.11 电源 */
     BUILDERS.power = function (host, pad) {
-        sectionTitle(host, '🔋  ' + T('power.title', '电源选项'), pad);
+        sectionTitle(host, '' + T('power.title', '电源选项'), pad);
         var ba = G.EznK.Shell.bootAnimation;
         buttonRow(host, [
-            { text: '🔒  立即锁定', w: 130, onClick: function () {
+            { text: '立即锁定', w: 130, onClick: function () {
                 var ls = G.EznK.Shell.lockScreen;
                 if (ls) { ls.show('lock'); }
             } },
-            { text: '🔄  重启', w: 110, onClick: function () { if (ba) { ba.restart(); } } },
-            { text: '⏻  关机', w: 110, variant: 'danger', onClick: function () { if (ba) { ba.shutdown(); } } }
+            { text: '重启', w: 110, onClick: function () { if (ba) { ba.restart(); } } },
+            { text: '关机', w: 110, variant: 'danger', onClick: function () { if (ba) { ba.shutdown(); } } }
         ], 34);
         infoLines(host, [['电源计划', '平衡']], 80);
     };
 
-    /* ---- 5.12 用户 ---- */
+ /* 5.12 用户 */
     BUILDERS.user = function (host, pad) {
-        sectionTitle(host, '👤  ' + T('user.title', '用户帐户'), pad);
+        sectionTitle(host, '' + T('user.title', '用户帐户'), pad);
         var us = svc().user;
         if (!us) { return; }
         var users = us.listUsers().value;
@@ -835,37 +835,37 @@
             var t = RES.theme().value;
             GDI.SelectObject(dc, RES.font('ui'));
             GDI.SetTextColor(dc, t.text);
-            GDI.DrawText(dc, '用户账户（' + users.length + '）', 0, 0);
+            GDI.DrawText(dc, '用户账户（' + users.length + '', 0, 0);
             GDI.SetTextColor(dc, t.textSecondary);
             users.forEach(function (u, i) {
-                var marker = (cur && cur.name === u.name) ? '● ' : '  ';
-                GDI.DrawTextTruncated(dc, marker + '👤 ' + u.name + (u.admin ? '（管理员）' : ''), 0, 26 + i * 24, h.width);
+                var marker = (cur && cur.name === u.name) ? '' : '  ';
+                GDI.DrawTextTruncated(dc, marker + '' + u.name + (u.admin ? '管理员）' : ''), 0, 26 + i * 24, h.width);
             });
         };
         host.addChild(h);
         y += 30 + users.length * 24 + 10;
         buttonRow(host, [
-            { text: '🔄  切换用户', w: 130, onClick: function () {
+            { text: '切换用户', w: 130, onClick: function () {
                 var ls = G.EznK.Shell.lockScreen;
                 if (ls) { ls.show('login'); }
             } },
-            { text: '🚪  退出登录', w: 130, onClick: function () {
+            { text: '退出登录', w: 130, onClick: function () {
                 var ba = G.EznK.Shell.bootAnimation;
                 if (ba) { ba.signOut(); }
             } }
         ], y);
     };
 
-    /* ---- 5.13 程序 ---- */
+ /* 5.13 程序 */
     /**
      * 程序和功能 —— 已安装应用管理
      *
-     *   上半：统计条（总数 / 内置 / 用户安装 / 自启项 / 占用空间）
-     *   中部：应用列表（图标 / 名称 / 类型 / 大小 / 自启开关）
-     *   底部：针对选中项的操作按钮（卸载 / 自启 / 打开）
+ * 上半统计条总数 / 内置 / 用户安装 / 自启项 / 占用空间
+ * 中部应用列表图标 / 名称 / 类型 / 大小 / 自启开关
+ * 底部针对选中项的操作按钮卸载 / 自启 / 打开
      */
     BUILDERS.programs = function (host, pad) {
-        sectionTitle(host, '📦  ' + T('prog.title', '程序和功能'), pad);
+        sectionTitle(host, '' + T('prog.title', '程序和功能'), pad);
 
         var reg = svc().appRegistry;
         var inst = svc().appInstaller;
@@ -874,9 +874,9 @@
         var userApps = all.filter(function (a) { return a.builtin !== true; });
         var autoItems = startup ? startup.list().value : [];
 
-        var st = { table: null, rowApps: [], selectedIndex: -1, sizes: {} };
+        var st = { table: null, rowApps: [], selectedIndex: 1, sizes: {} };
 
-        /* ---- 统计条 ---- */
+ /* 统计条 */
         var statH = 52;
         var stats = new ui.Control({ x: pad, y: 34, width: host.width - pad * 2, height: statH });
         stats.onPaint = function (dc) {
@@ -905,7 +905,7 @@
         };
         host.addChild(stats);
 
-        /* ---- 应用列表 ---- */
+ /* 应用列表 */
         var tableY = 34 + statH + 8;
         var btnH = 40;
         var table = new ui.controls.Table({
@@ -930,10 +930,10 @@
                 });
                 st.rowApps.push(a);
                 return [
-                    (a.icon || '📦') + '  ' + (a.name || a.id),
+                    (a.name || a.id),
                     a.builtin ? '内置' : '用户',
                     st.sizes[a.id] !== undefined ? (st.sizes[a.id] / 1024).toFixed(1) + ' KB' : '—',
-                    isAuto ? '✔ 已启用' : ''
+                    isAuto ? '已启用' : ''
                 ];
             });
             table.setRows(rows);
@@ -953,11 +953,11 @@
             });
         }
 
-        /* ---- 操作按钮 ---- */
+ /* 操作按钮 */
         var by = host.height - btnH;
 
         host.addChild(new ui.controls.Button({
-            x: pad, y: by, width: 110, height: 28, text: '🚀  打开',
+            x: pad, y: by, width: 110, height: 28, text: '打开',
             variant: 'primary',
             onClick: function () {
                 var a = st.rowApps[st.selectedIndex];
@@ -974,7 +974,7 @@
         }));
 
         host.addChild(new ui.controls.Button({
-            x: pad + 118, y: by, width: 130, height: 28, text: '⏻  切换自启',
+            x: pad + 118, y: by, width: 130, height: 28, text: '切换自启',
             onClick: function () {
                 var a = st.rowApps[st.selectedIndex];
                 if (!a) { setName('请先选择一个程序'); return; }
@@ -1004,7 +1004,7 @@
         }));
 
         host.addChild(new ui.controls.Button({
-            x: pad + 256, y: by, width: 110, height: 28, text: '🗑  卸载',
+            x: pad + 256, y: by, width: 110, height: 28, text: '卸载',
             variant: 'danger',
             onClick: function () {
                 var a = st.rowApps[st.selectedIndex];
@@ -1017,10 +1017,10 @@
                 CM.Show({
                     x: 240, y: 240,
                     items: [
-                        { text: '确认卸载 ' + a.name + '？', disabled: true },
+                        { text: '确认卸载 ' + a.name + '', disabled: true },
                         { separator: true },
                         {
-                            text: '🗑  确认卸载', variant: 'danger',
+                            text: '确认卸载', variant: 'danger',
                             onClick: function () {
                                 Promise.resolve(inst.uninstall(a.id)).then(function (r) {
                                     if (r.status === S.OK) {
@@ -1044,7 +1044,7 @@
         }));
 
         host.addChild(new ui.controls.Button({
-            x: pad + 374, y: by, width: 110, height: 28, text: '🔄  刷新',
+            x: pad + 374, y: by, width: 110, height: 28, text: '刷新',
             onClick: function () {
                 all = reg ? reg.list().value : [];
                 userApps = all.filter(function (x) { return x.builtin !== true; });
@@ -1064,23 +1064,23 @@
         void oldLayout;
     };
 
-    /* ---- 5.14 Python 环境（带 PTD 同款进度条） ---- */
+ /* 5.14 Python 环境带 PTD 同款进度条 */
     BUILDERS.python = function (host, pad) {
-        sectionTitle(host, '🐍  ' + T('py.title', 'Python 环境'), pad);
+        sectionTitle(host, '' + T('py.title', 'Python 环境'), pad);
         var py = G.EznK.Runtime && G.EznK.Runtime.python;
         var s = py ? py.status().value : { status: 'unavailable', ready: false };
         var LAB = {
-            'ready': '✅ 已就绪',
-            'installing': '⏳ 正在安装',
-            'downloading': '📥 正在下载',
+            'ready': '已就绪',
+            'installing': '正在安装',
+            'downloading': '正在下载',
             'unavailable': '未安装',
             'not-installed': '未安装',
-            'failed': '❌ 安装失败'
+            'failed': '安装失败'
         };
         function labelOf(v) { return LAB[v] || '未安装'; }
 
         var y = 34;
-        /* ---- 状态行 ---- */
+ /* 状态行 */
         var statusLine = new ui.controls.Label({
             x: pad, y: y, width: host.width - pad * 2,
             text: '状态：' + labelOf(s.status) +
@@ -1090,7 +1090,7 @@
         host.addChild(statusLine);
         y += 26;
 
-        /* ---- 进度条 ---- */
+ /* 进度条 */
         var prog = {
             visible: false, percent: 0, speed: '', size: '', phase: '',
             lines: []
@@ -1115,7 +1115,7 @@
         host.addChild(bar);
         y += barH + 4;
 
-        /* ---- 速度 / 大小 / 日志 ---- */
+ /* 速度 / 大小 / 日志 */
         var stats = new ui.controls.Label({
             x: pad, y: y, width: host.width - pad * 2, height: 18,
             text: s.ready ? '已安装完成' : '', color: 'textSecondary', font: 'small'
@@ -1131,10 +1131,10 @@
             GDI.DrawRect(dc, 0, 0, logBox.width, logBox.height, th.border, 1);
             GDI.SelectObject(dc, RES.font('small'));
             var maxLines = Math.floor((logBox.height - 8) / 15);
-            var lines = prog.lines.slice(-maxLines);
+            var lines = prog.lines.slice(maxLines);
             for (var i = 0; i < lines.length; i++) {
-                GDI.SetTextColor(dc, lines[i].indexOf('❌') === 0 ? '#ff6b6b'
-                    : lines[i].indexOf('✅') === 0 ? '#6bff9e' : '#d0d0d0');
+                GDI.SetTextColor(dc, lines[i].indexOf('error') === 0 ? '#ff6b6b'
+                    : lines[i].indexOf('success') === 0 ? '#6bff9e' : '#d0d0d0');
                 GDI.DrawTextTruncated(dc, lines[i], 6, 4 + i * 15, logBox.width - 12);
             }
         };
@@ -1155,30 +1155,30 @@
             stats.setText(prog.speed ? ('速度：' + prog.speed + '    大小：' + prog.size) : '');
         }
 
-        /* ---- 安装按钮 ---- */
+ /* 安装按钮 */
         var installBtn = new ui.controls.Button({
             x: pad, y: y, width: 200, height: 28,
             text: s.ready ? '重新安装 Pyodide 运行时' : '安装 Pyodide 运行时',
             variant: 'primary',
             onClick: function () {
                 if (!py) {
-                    log('❌ Python 运行时模块未加载');
+                    log('Python 运行时模块未加载');
                     return;
                 }
                 installBtn.enabled = false;
                 bar.visible = true;
                 bar.invalidate();
                 setPercent(0);
-                log('🚀 正在连接 Pyodide CDN...');
+                log('正在连接 Pyodide CDN...');
                 statusLine.setText('状态：正在安装     版本：Pyodide 0.27.0');
 
                 py.install({
                     onProgress: function (info) {
                         if (!info) { return; }
                         if (info.phase) {
-                            log(info.phase === 'connect' ? '📡 正在连接...'
-                                : info.phase === 'download' ? '📥 开始下载...'
-                                : info.phase === 'init' ? '⚙️ 正在初始化 Python 解释器...'
+                            log(info.phase === 'connect' ? '正在连接...'
+                                : info.phase === 'download' ? '开始下载...'
+                                : info.phase === 'init' ? '正在初始化 Python 解释器...'
                                 : info.phase);
                         }
                         if (typeof info.percent === 'number') {
@@ -1190,14 +1190,14 @@
                     installBtn.enabled = true;
                     if (r.status === S.OK) {
                         setPercent(100);
-                        log('✅ 安装完成！');
+                        log('安装完成！');
                         statusLine.setText('状态：已就绪     版本：Pyodide 0.27.0');
                         installBtn.setText('重新安装 Pyodide 运行时');
                         var nc = G.EznK.Shell && G.EznK.Shell.notifications;
-                        if (nc) { nc.push({ title: '🎉 Python 环境已就绪', text: '可以运行 .py 脚本了', level: 'info' }); }
+                        if (nc) { nc.push({ title: 'Python 环境已就绪', text: '可以运行 .py 脚本了', level: 'info' }); }
                     } else {
-                        log('❌ 下载失败: ' + (r.reason || '未知错误'));
-                        log('💡 请检查网络连接后重试');
+                        log('下载失败: ' + (r.reason || '未知错误'));
+                        log('请检查网络连接后重试');
                         setPercent(0);
                         statusLine.setText('状态：安装失败     版本：Pyodide 0.27.0');
                     }
@@ -1220,9 +1220,9 @@
         }
     };
 
-    /* ---- 5.14b 默认打开方式（文件关联） ---- */
+ /* 5.14b 默认打开方式文件关联 */
     BUILDERS.fileassoc = function (host, pad) {
-        sectionTitle(host, '🔗  默认打开方式', pad);
+        sectionTitle(host, '默认打开方式', pad);
         var FA = svc().fileAssoc;
         if (!FA) {
             host.addChild(new ui.controls.Label({
@@ -1251,11 +1251,11 @@
         var curHandler = 0;
         var handlerBtn = new ui.controls.Button({
             x: pad + 280, y: y, width: 180, height: 26,
-            text: handlerList[0].icon + '  ' + handlerList[0].name,
+            text: handlerList[0].name,
             onClick: function () {
                 curHandler = (curHandler + 1) % handlerList.length;
                 var h = handlerList[curHandler];
-                handlerBtn.setText(h.icon + '  ' + h.name);
+                handlerBtn.setText(h.name);
             }
         });
         host.addChild(handlerBtn);
@@ -1274,7 +1274,7 @@
                 var r = FA.setDefault(ext, h.id);
                 if (statusRef.box) {
                     statusRef.box.setPane('main', r.status === S.OK
-                        ? ('已设置：' + ext + '  ->  ' + h.name)
+                        ? ('已设置：' + ext + '>  ' + h.name)
                         : ('设置失败：' + (r.reason || '')));
                 }
                 render();
@@ -1282,7 +1282,7 @@
         }));
         y += 38;
 
-        /* 现有关联列表：用 ListBox（绘制与命中都已验证） */
+ /* 现有关联列表用 ListBox绘制与命中都已验证 */
         var rows = FA.list().value;
         var listH = Math.max(140, Math.min(y + 40 + rows.length * 22, host.height - 50) - y);
         var assocList = new ui.controls.ListBox({
@@ -1299,7 +1299,7 @@
             }),
             onActivate: function (item) {
                 if (!item) { return; }
-                /* 双击：在适合该扩展名的应用之间轮换 */
+ /* 双击在适合该扩展名的应用之间轮换 */
                 var fits = FA.handlersFor(item.ext).value;
                 if (!fits.length) { return; }
                 var cur = -1;
@@ -1307,7 +1307,7 @@
                 var next = fits[(cur + 1) % fits.length];
                 FA.setDefault(item.ext, next.id);
                 if (statusRef.box) {
-                    statusRef.box.setPane('main', '已设置：' + item.ext + '  ->  ' + next.name);
+                    statusRef.box.setPane('main', '已设置：' + item.ext + '>  ' + next.name);
                 }
                 render();
             },
@@ -1319,7 +1319,7 @@
         });
         host.addChild(assocList);
 
-        /* 状态栏在窗口底部，这里只给个提示 */
+ /* 状态栏在窗口底部这里只给个提示 */
         var hint = new ui.controls.Label({
             x: pad, y: host.height - 24, width: host.width - pad * 2,
             text: '提示：点击下方任意一行可改它的默认应用；也可用上方的"设为默认"新增关联。',
@@ -1330,16 +1330,16 @@
         function rect() { return { left: 0, top: 0 }; }
     };
 
-    /* ---- 5.15 轻松使用 ---- */
+ /* 5.15 轻松使用 */
     BUILDERS.ease = function (host, pad) {
-        sectionTitle(host, '♿  ' + T('cp.cat.ease', '轻松使用'), pad);
+        sectionTitle(host, '' + T('cp.cat.ease', '轻松使用'), pad);
         infoLines(host, [
             ['界面文字', '全中文'],
             ['图标', 'Emoji 彩色图标'],
             ['高对比度', '可在"主题"中切换']
         ], 34);
         buttonRow(host, [
-            { text: '🎭  切换高对比度', w: 160, onClick: function () {
+            { text: '切换高对比度', w: 160, onClick: function () {
                 var th = svc().theme;
                 if (th) { var curName = (th.get().value || {}).name; th.set(curName === 'highContrast' ? 'default' : 'highContrast'); th.repaintAll(); render(); }
             } }
@@ -1417,7 +1417,7 @@
         client.addChild(bar);
 
         client.addChild(new ui.controls.Button({
-            x: 8, y: 4, width: 84, height: 26, text: '🏠  主页',
+            x: 8, y: 4, width: 84, height: 26, text: '主页',
             onClick: function () { home(); }
         }));
 
@@ -1442,7 +1442,7 @@
     }
 
     function open(pane) {
-        /* 单实例：已打开就激活。窗口被外部销毁时要能重新创建，
+ /* 单实例已打开就激活。窗口被外部销毁时要能重新创建
          * 因此这里同时检查 destroyed 与是否仍在窗口列表里。 */
         if (st.win && !st.win.destroyed) {
             var stillOpen = false;
@@ -1455,7 +1455,7 @@
                 return CORE.ok(st.win);
             }
         }
-        /* 旧窗口已不在列表中，清理状态后重建 */
+ /* 旧窗口已不在列表中清理状态后重建 */
         st.win = null;
         st.host = null;
         st.navTree = null;
@@ -1470,10 +1470,10 @@
         if (winsvc) {
             created = winsvc.open({
                 title: T('cp.title', '控制面板'), width: 820, height: 560,
-                icon: '⚙️', appId: 'control-panel'
+                icon: 'settings', appId: 'control-panel'
             });
         } else {
-            created = ui.Window.Create({ title: T('cp.title', '控制面板'), width: 820, height: 560, icon: '⚙️' });
+            created = ui.Window.Create({ title: T('cp.title', '控制面板'), width: 820, height: 560, icon: 'settings' });
         }
         if (created.status !== S.OK) { return created; }
 
@@ -1488,8 +1488,8 @@
         var navH = client.height - navY - 24;
         var nav = new ui.controls.ListBox({
             x: 0, y: navY, width: NAV_W, height: navH,
-            items: [{ id: '__home', text: '🏠  控制面板主页', icon: '🏠' }].concat(
-                CATS.map(function (c) { return { id: c.id, text: c.icon + '  ' + catLabel(c), icon: c.icon }; })
+            items: [{ id: '__home', text: '控制面板主页', icon: 'home' }].concat(
+                CATS.map(function (c) { return { id: c.id, text: catLabel(c), icon: c.icon }; })
             ),
             onSelect: function (item) {
                 if (!item) { return; }
@@ -1520,18 +1520,18 @@
         client.addChild(sb);
         st.statusBar = sb;
 
-        /* 窗口尺寸变化时重新摆放导航栏、内容区与状态栏（对齐 PTD 的
-         * flex 布局：左栏固定宽、内容区自适应、状态栏贴底）。 */
+ /* 窗口尺寸变化时重新摆放导航栏、内容区与状态栏对齐 PTD 的
+ * flex 布局左栏固定宽、内容区自适应、状态栏贴底。 */
         win.onResize = function () {
             var cw = win.client.width;
             var ch = win.client.height;
-            /* 顶栏所有子控件按新宽度重排（搜索框在右端） */
+ /* 顶栏所有子控件按新宽度重排搜索框在右端 */
             var top = null;
             win.client.children.forEach(function (c, i) {
                 if (i === 0) { top = c; }
             });
             if (top) { top.width = cw; top.invalidate(); }
-            /* 顶栏内的按钮与搜索框：按 PTD 的 flex 规则重新摆位 */
+ /* 顶栏内的按钮与搜索框按 PTD 的 flex 规则重新摆位 */
             if (win.client.children[3]) {
                 /* 搜索框是第 4 个添加的控件 */
                 var sf = null;
@@ -1596,7 +1596,7 @@
         var reg = svc().appRegistry;
         if (reg) {
             reg.register({
-                id: 'control-panel', name: '控制面板', icon: '⚙️',
+                id: 'control-panel', name: '控制面板', icon: 'settings',
                 category: 'system', builtin: true, description: '系统设置'
             });
         }
@@ -1607,7 +1607,7 @@
     CP.version = '2.0.0';
     CP.id = 'control-panel';
     CP.displayName = '控制面板';
-    CP.icon = '⚙️';
+    CP.icon = 'settings';
     CP.boot = boot;
     CP.open = open;
     CP.close = close;

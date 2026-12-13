@@ -1,5 +1,5 @@
 /* =====================================================================
- * EZNT - Ecosystem Native Technology
+ * EZNT Ecosystem Native Technology
  * EznK Architecture | L5 Shell Layer
  *
  *   File    : js/shell/taskbar.js
@@ -7,11 +7,11 @@
  *   Layer   : L5 外壳层
  *
  *   The bottom task bar: Start button, window buttons, clock and the
- *   notification tray. Painted on its own full-width canvas at the bottom
+ * notification tray. Painted on its own fullwidth canvas at the bottom
  *   of the screen; window surfaces stack above the desktop but below the
- *   taskbar's z-index.
+ * taskbar's zindex.
  *
- *   L5 -> Ezn32 UI (canvas/gdi). The taskbar owns no DOM.
+ * L5 > Ezn32 UI (canvas/gdi). The taskbar owns no DOM.
  * ===================================================================== */
 
 (function (root) {
@@ -58,10 +58,10 @@
         var userW = 128;
         state.clockRect = { x: surface.width - clockW - 8, y: 0, w: clockW, h: h };
         state.trayRect = { x: surface.width - clockW - trayW - 12, y: 0, w: trayW, h: h };
-        /* 用户按钮：时钟左侧，显示当前用户，点开是用户菜单 */
+ /* 用户按钮时钟左侧显示当前用户点开是用户菜单 */
         state.userRect = { x: surface.width - clockW - trayW - userW - 18, y: 0, w: userW, h: h };
 
-        /* 托盘图标区：在用户按钮左侧，收进托盘的应用图标排在这里 */
+ /* 托盘图标区在用户按钮左侧收进托盘的应用图标排在这里 */
         var traySvc = G.EznK.Service && G.EznK.Service.tray;
         var trayCount = traySvc ? traySvc.count() : 0;
         var iconSize = 22;
@@ -141,7 +141,7 @@
                 GDI.SelectObject(surface.dc, RES.font('ui'));
                 GDI.SetTextColor(surface.dc, t.text);
                 GDI.SetTextAlign(surface.dc, 'center');
-                GDI.DrawText(surface.dc, it.icon, r.x, r.y + 2, r.w);
+                RES.drawIcon(surface.dc, it.icon, r.x, r.y, r.w);
                 GDI.SetTextAlign(surface.dc, 'left');
             });
         }
@@ -155,7 +155,7 @@
             }
             GDI.SetTextColor(surface.dc, t.taskbarText);
             GDI.SelectObject(surface.dc, RES.font('icon'));
-            GDI.DrawText(surface.dc, b.icon || '🪟', b.x + 6, 12);
+            RES.drawIcon(surface.dc, b.icon || 'window', b.x + 6, 8, 16);
             GDI.SelectObject(surface.dc, RES.font('ui'));
             GDI.DrawTextTruncated(surface.dc, b.title, b.x + 28, 13, b.w - 34);
         });
@@ -171,8 +171,8 @@
         if (ur && userName) {
             if (state.hover === 'user') { GDI.FillRect(surface.dc, ur.x, 4, ur.w, ur.h - 8, t.taskbarHover); }
             GDI.SetTextColor(surface.dc, t.taskbarText);
-            GDI.SelectObject(surface.dc, RES.font('icon'));
-            GDI.DrawText(surface.dc, '👤', ur.x + 8, 12);
+            /* 头像图标：用 SVG 绘制，而不是送一个字符串给 DrawText */
+            RES.drawIcon(surface.dc, 'user', ur.x + 6, 8, 20);
             GDI.SelectObject(surface.dc, RES.font('ui'));
             GDI.DrawTextTruncated(surface.dc, userName, ur.x + 30, 13, ur.w - 36);
         }
@@ -181,7 +181,7 @@
         var tr = state.trayRect;
         GDI.SetTextColor(surface.dc, t.taskbarText);
         GDI.SetTextAlign(surface.dc, 'center');
-        GDI.DrawText(surface.dc, '⌃', tr.x + tr.w / 2, 12);
+        GDI.DrawText(surface.dc, '', tr.x + tr.w / 2, 12);
 
         /* clock */
         var cr = state.clockRect;
@@ -244,7 +244,7 @@
         on('click', function (ev) {
             var r = el.getBoundingClientRect();
             var x = ev.clientX - r.left;
-            /* y 之前没定义，导致后面 inRect(x, y, ...) 永远失败 ——
+ /* y 之前没定义导致后面 inRect(x, y, ...) 永远失败 ——
              * 点击时钟/托盘全部没反应。 */
             var y = ev.clientY - r.top;
             if (state.startRect && x < state.startRect.w) {
@@ -270,7 +270,7 @@
                 showUserMenu();
                 return;
             }
-            /* 托盘图标：点击还原窗口 */
+ /* 托盘图标点击还原窗口 */
             if (state.trayIcons && state.trayIcons.length) {
                 for (var ti = 0; ti < state.trayIcons.length; ti++) {
                     var tit = state.trayIcons[ti];
@@ -281,19 +281,19 @@
                     }
                 }
             }
-            /* 托盘（通知图标）：点击开关通知中心 */
+ /* 托盘通知图标点击开关通知中心 */
             if (state.trayRect && inRect(x, y, state.trayRect)) {
                 if (EznK.Shell && EznK.Shell.notifications) { EznK.Shell.notifications.toggle(); }
                 return;
             }
-            /* 时钟：点击弹出时钟面板 */
+ /* 时钟点击弹出时钟面板 */
             if (state.clockRect && inRect(x, y, state.clockRect)) {
                 toggleClockPanel();
                 return;
             }
         });
 
-        /* ---- 右键：托盘图标弹菜单 ---- */
+ /* 右键托盘图标弹菜单 */
         on('contextmenu', function (ev) {
             var r2 = el.getBoundingClientRect();
             var cx = ev.clientX - r2.left;
@@ -312,14 +312,14 @@
         });
     }
 
-    /** inRect(x, y, rect) - 点是否落在矩形内 */
+ /** inRect(x, y, rect) 点是否落在矩形内 */
     function inRect(x, y, r) {
         return !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
     }
 
     /* =================================================================
      * 3c. 时钟面板
-     *     PTD 的托盘时钟：点击显示一个大时钟 + 电子时间 + 日期。
+ * PTD 的托盘时钟点击显示一个大时钟 + 电子时间 + 日期。
      * ============================================================== */
 
     var clockState = { panel: null, timer: null };
@@ -360,7 +360,7 @@
             GDI.FillRect(s.dc, 0, 0, W, H, th.surface);
             GDI.DrawRect(s.dc, 0, 0, W, H, th.border, 1);
 
-            /* --- 模拟大时钟 --- */
+ /* 模拟大时钟 */
             var cx = W / 2, cy = 100, R = 72;
             GDI.FillRect(s.dc, cx - R, cy - R, R * 2, R * 2, th.surfaceAlt);
             GDI.DrawRect(s.dc, cx - R, cy - R, R * 2, R * 2, th.accent || th.border, 2);
@@ -389,7 +389,7 @@
             /* 中心点 */
             GDI.FillRect(s.dc, cx - 4, cy - 4, 8, 8, th.accent || th.text);
 
-            /* --- 电子时间（HH:MM:SS，等宽、大字号） --- */
+ /* 电子时间HH:MM:SS等宽、大字号 */
             var hh2 = String(now.getHours()).padStart(2, '0');
             var mi2 = String(now.getMinutes()).padStart(2, '0');
             var se2 = String(now.getSeconds()).padStart(2, '0');
@@ -399,7 +399,7 @@
             GDI.SetTextAlign(s.dc, 'left');
             GDI.DrawText(s.dc, timeStr, 16, 196, W - 32);
 
-            /* --- 日期 --- */
+ /* 日期 */
             var WEEK = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
             var dateStr = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' +
                           now.getDate() + '日  ' + WEEK[now.getDay()];
@@ -407,14 +407,14 @@
             GDI.SetTextColor(s.dc, th.textSecondary);
             GDI.DrawText(s.dc, dateStr, 16, 240, W - 32);
 
-            /* --- 提示 --- */
+ /* 提示 */
             GDI.SelectObject(s.dc, RES.font('small'));
             GDI.SetTextColor(s.dc, th.textDisabled);
             GDI.DrawText(s.dc, '点击面板关闭', 16, 270, W - 32);
         }
 
         function line(dc, x1, y1, x2, y2, color, w) {
-            /* 用一串小方块画线，避免依赖 GDI 是否提供 DrawLine */
+ /* 用一串小方块画线避免依赖 GDI 是否提供 DrawLine */
             var steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
             steps = Math.max(1, Math.round(steps));
             for (var k = 0; k <= steps; k++) {
@@ -435,7 +435,7 @@
     }
 
     /* =================================================================
-     * 3b. 用户菜单（锁定 / 切换用户 / 退出登录 / 重启 / 关机）
+ * 3b. 用户菜单锁定 / 切换用户 / 退出登录 / 重启 / 关机
      * ============================================================== */
 
     function showUserMenu() {
@@ -450,12 +450,12 @@
 
         var items = [];
 
-        /* 用户名标题（不可点） */
-        items.push({ text: (user ? user.name : '用户') + (user && user.admin ? '（管理员）' : ''), icon: '👤', disabled: true });
+ /* 用户名标题不可点 */
+        items.push({ text: (user ? user.name : '用户') + (user && user.admin ? '管理员）' : ''), icon: 'user', disabled: true });
         items.push({ separator: true });
 
         items.push({
-            text: '🔒  锁定',
+            text: '锁定',
             onClick: function () {
                 var ls = G.EznK.Shell && G.EznK.Shell.lockScreen;
                 if (ls) { ls.show('lock'); }
@@ -463,7 +463,7 @@
         });
 
         items.push({
-            text: '🔄  切换用户',
+            text: '切换用户',
             onClick: function () {
                 var ls = G.EznK.Shell && G.EznK.Shell.lockScreen;
                 if (ls) { ls.show('login'); }
@@ -471,7 +471,7 @@
         });
 
         items.push({
-            text: '🚪  退出登录',
+            text: '退出登录',
             onClick: function () {
                 var ba = G.EznK.Shell && G.EznK.Shell.bootAnimation;
                 if (ba && ba.signOut) { ba.signOut(); }
@@ -487,7 +487,7 @@
         items.push({ separator: true });
 
         items.push({
-            text: '⚙️  控制面板',
+            text: '控制面板',
             onClick: function () {
                 var cp = G.EznK.Apps && G.EznK.Apps.controlPanel;
                 if (cp) { cp.open('personalize'); }
@@ -495,7 +495,7 @@
         });
 
         items.push({
-            text: '👤  用户帐户',
+            text: '用户帐户',
             onClick: function () {
                 var cp = G.EznK.Apps && G.EznK.Apps.controlPanel;
                 if (cp) { cp.open('user'); }
@@ -505,7 +505,7 @@
         items.push({ separator: true });
 
         items.push({
-            text: '↻  重启',
+            text: '重启',
             onClick: function () {
                 var ba = G.EznK.Shell && G.EznK.Shell.bootAnimation;
                 if (ba && ba.restart) { ba.restart(); }
@@ -513,7 +513,7 @@
         });
 
         items.push({
-            text: '⏻  关机',
+            text: '关机',
             onClick: function () {
                 var ba = G.EznK.Shell && G.EznK.Shell.bootAnimation;
                 if (ba && ba.shutdown) { ba.shutdown(); }
@@ -615,7 +615,7 @@
     Taskbar.Resize = Resize;
     Taskbar.dispose = dispose;
     Taskbar.HEIGHT = RES.METRICS.taskbarHeight;
-    /* 状态与时钟面板：供桌面/测试读取托盘、时钟、用户区域位置 */
+ /* 状态与时钟面板供桌面/测试读取托盘、时钟、用户区域位置 */
     Taskbar.state = function () { return state; };
     Taskbar.openClock = openClockPanel;
     Taskbar.closeClock = closeClockPanel;

@@ -47,21 +47,21 @@
 
     var SYSTEM_ICONS = [
         /* ---- 左侧一列 ---- */
-        { id: 'sys-editor',   icon: '📝', title: '代码编辑器', desc: '编写和运行代码', side: 'left', row: 0, app: 'editor' },
-        { id: 'sys-pyshell',  icon: '🐍', title: 'Python 终端', desc: '交互式 Python 命令行', side: 'left', row: 1, app: 'python-shell' },
-        { id: 'sys-files',    icon: '📁', title: '文件管理', desc: '管理文件和文件夹', side: 'left', row: 2, app: 'file-manager' },
-        { id: 'sys-studio',   icon: '💻', title: '代码工坊', desc: '编辑并运行脚本', side: 'left', row: 3, app: 'code-studio' },
-        { id: 'sys-control',  icon: '⚙️', title: '控制面板', desc: '系统设置与个性化', side: 'left', row: 4, app: 'control-panel' },
+        { id: 'sys-editor',   icon: 'editor', title: '代码编辑器', desc: '编写和运行代码', side: 'left', row: 0, app: 'editor' },
+        { id: 'sys-pyshell',  icon: 'python', title: 'Python 终端', desc: '交互式 Python 命令行', side: 'left', row: 1, app: 'python-shell' },
+        { id: 'sys-files',    icon: 'folder', title: '文件管理', desc: '管理文件和文件夹', side: 'left', row: 2, app: 'file-manager' },
+        { id: 'sys-studio',   icon: 'code', title: '代码工坊', desc: '编辑并运行脚本', side: 'left', row: 3, app: 'code-studio' },
+        { id: 'sys-control',  icon: 'settings', title: '控制面板', desc: '系统设置与个性化', side: 'left', row: 4, app: 'control-panel' },
 
         /* ---- 右侧一列 ---- */
-        { id: 'sys-about',    icon: 'ℹ️', title: '关于系统', desc: '查看版本和系统信息', side: 'right', row: 0, app: 'about' },
-        { id: 'sys-tasks',    icon: '📊', title: '任务管理器', desc: '查看运行中的进程', side: 'right', row: 1, app: 'task-manager' },
-        { id: 'sys-camera',   icon: '📷', title: '摄像头', desc: '拍照并保存', side: 'right', row: 2, app: 'camera' },
-        { id: 'sys-chat',     icon: '💬', title: '聊天室', desc: '本地即时消息', side: 'right', row: 3, app: 'chat' },
-        { id: 'sys-sysmanager', icon: '⚡', title: 'System Control', desc: '运行 .sys 系统脚本', side: 'right', row: 4, app: 'sysmanager' },
+        { id: 'sys-about',    icon: 'info', title: '关于系统', desc: '查看版本和系统信息', side: 'right', row: 0, app: 'about' },
+        { id: 'sys-tasks',    icon: 'process', title: '任务管理器', desc: '查看运行中的进程', side: 'right', row: 1, app: 'task-manager' },
+        { id: 'sys-camera',   icon: 'camera', title: '摄像头', desc: '拍照并保存', side: 'right', row: 2, app: 'camera' },
+        { id: 'sys-chat',     icon: 'users', title: '聊天室', desc: '本地即时消息', side: 'right', row: 3, app: 'chat' },
+        { id: 'sys-sysmanager', icon: 'sys', title: 'System Control', desc: '运行 .sys 系统脚本', side: 'right', row: 4, app: 'sysmanager' },
 
         /* ---- 右下角 ---- */
-        { id: 'sys-trash',    icon: '🗑️', title: '回收站', desc: '已删除的文件', side: 'bottom-right', row: 0, app: 'recycle-bin' }
+        { id: 'sys-trash',    icon: 'trash', title: '回收站', desc: '已删除的文件', side: 'bottom-right', row: 0, app: 'recycle-bin' }
     ];
 
     var ICON_W = 84;
@@ -237,8 +237,8 @@
         return new Promise(function (resolve) {
             var winsvc = G.EznK.Service && G.EznK.Service.window;
             var created = winsvc
-                ? winsvc.open({ title: '重命名', width: 420, height: 180, icon: '✏️' })
-                : ui.Window.Create({ title: '重命名', width: 420, height: 180, icon: '✏️' });
+                ? winsvc.open({ title: '重命名', width: 420, height: 180, icon: 'edit' })
+                : ui.Window.Create({ title: '重命名', width: 420, height: 180, icon: 'edit' });
             if (created.status !== S.OK) { resolve(created); return; }
 
             var win = created.value;
@@ -318,8 +318,8 @@
         if (!icon) { return CORE.fail(S.EINVAL, {}); }
         var winsvc = G.EznK.Service && G.EznK.Service.window;
         var created = winsvc
-            ? winsvc.open({ title: '属性', width: 420, height: 260, icon: 'ℹ️' })
-            : ui.Window.Create({ title: '属性', width: 420, height: 260, icon: 'ℹ️' });
+            ? winsvc.open({ title: '属性', width: 420, height: 260, icon: 'info' })
+            : ui.Window.Create({ title: '属性', width: 420, height: 260, icon: 'info' });
         if (created.status !== S.OK) { return created; }
         var win = created.value;
         var client = win.client;
@@ -364,37 +364,37 @@
             /* ---- 图标右键 ---- */
             if (icon.type === 'system') {
                 items.push({
-                    text: '打开', icon: '📂',
+                    text: '打开', icon: 'folderOpen',
                     onClick: function () { openIcon(icon); }
                 });
                 items.push({ separator: true });
                 items.push({
-                    text: '属性', icon: 'ℹ️',
+                    text: '属性', icon: 'info',
                     onClick: function () { showProperties(icon); }
                 });
             } else {
                 items.push({
-                    text: '打开', icon: '📂',
+                    text: '打开', icon: 'folderOpen',
                     onClick: function () { openIcon(icon); }
                 });
                 items.push({
-                    text: '重命名', icon: '✏️',
+                    text: '重命名', icon: 'edit',
                     onClick: function () { renameIcon(icon); }
                 });
                 items.push({
-                    text: '删除', icon: '🗑️',
+                    text: '删除', icon: 'trash',
                     onClick: function () { deleteIcon(icon); }
                 });
                 items.push({ separator: true });
                 items.push({
-                    text: '属性', icon: 'ℹ️',
+                    text: '属性', icon: 'info',
                     onClick: function () { showProperties(icon); }
                 });
             }
         } else {
             /* ---- 桌面右键 ---- */
             items.push({
-                text: '新建文件夹', icon: '📁',
+                text: '新建文件夹', icon: 'folder',
                 onClick: function () {
                     var base = desktopFolder();
                     var n = 1;
@@ -409,7 +409,7 @@
                 }
             });
             items.push({
-                text: '新建文本文件', icon: '📄',
+                text: '新建文本文件', icon: 'file',
                 onClick: function () {
                     var base = desktopFolder();
                     var n = 1;
@@ -425,19 +425,19 @@
             });
             items.push({ separator: true });
             items.push({
-                text: '刷新', icon: '🔄',
+                text: '刷新', icon: 'refresh',
                 onClick: function () { refresh(); }
             });
             items.push({ separator: true });
             items.push({
-                text: '个性化', icon: '🎨',
+                text: '个性化', icon: 'palette',
                 onClick: function () {
                     var cp = G.EznK.Apps && G.EznK.Apps.controlPanel;
                     if (cp) { cp.open('personalize'); }
                 }
             });
             items.push({
-                text: '任务管理器', icon: '📊',
+                text: '任务管理器', icon: 'process',
                 onClick: function () {
                     var reg = G.EznK.Service && G.EznK.Service.appRegistry;
                     if (reg) { reg.launch('task-manager'); }
@@ -445,7 +445,7 @@
             });
             items.push({ separator: true });
             items.push({
-                text: '屏幕保护程序', icon: '💫',
+                text: '屏幕保护程序', icon: 'screensaver',
                 onClick: function () {
                     var ss = G.EznK.Service.screenSaver;
                     if (ss) { ss.preview(); }

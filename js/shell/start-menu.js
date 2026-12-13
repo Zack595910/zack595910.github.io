@@ -1,14 +1,14 @@
 /* =====================================================================
- * EZNT - Ecosystem Native Technology
+ * EZNT Ecosystem Native Technology
  * EznK 架构 | L5 外壳层
  *
- *   文件    : js/shell/start-menu.js
+ * 文件 : js/shell/startmenu.js
  *   模块    : EznK.Shell.startMenu
  *   层级    : L5 外壳层
  *
- *   开始菜单：锚定在任务栏"开始"按钮上方的画布浮层。
- *   列出所有已注册应用，使用 emoji 图标与中文名称。
- *   全部通过 Ezn32 UI 绘制，不使用 DOM。
+ * 开始菜单锚定在任务栏"开始"按钮上方的画布浮层。
+ * 列出所有已注册应用使用 emoji 图标与中文名称。
+ * 全部通过 Ezn32 UI 绘制不使用 DOM。
  * ===================================================================== */
 
 (function (root) {
@@ -39,35 +39,35 @@
         open: false,
         surface: null,
         items: [],
-        hover: -1,
+        hover: 1,
         listeners: [],
         scroll: 0
     };
 
     /* 应用 emoji 图标表 */
     var APP_ICONS = {
-        'file-manager': '📁',
-        'editor': '📝',
-        'task-manager': '📊',
-        'storage-manager': '💿',
-        'registry-editor': '🗂️',
-        'gpedit': '📋',
-        'mmc': '🖥️',
-        'device-manager': '🖨️',
-        'shortcut-wizard': '🔗',
-        'backup-manager': '💾',
-        'about': 'ℹ️',
-        'kd-store': '📦',
-        'control-panel': '⚙️',
-        'python-shell': '🐍',
-        'camera': '📷',
-        'recycle-bin': '🗑️',
-        'chat': '💬',
-        'code-studio': '💻',
-        'sysmanager': '⚡',
-        'file-dialog': '🚀',
-        'mmc': '📋',
-        'settings': '⚙️'
+        'file-manager': 'folder',
+        'editor': 'editor',
+        'task-manager': 'process',
+        'storage-manager': 'drive',
+        'registry-editor': 'registry',
+        'gpedit': 'policy',
+        'mmc': 'computer',
+        'device-manager': 'file',
+        'shortcut-wizard': 'app',
+        'backup-manager': 'save',
+        'about': 'info',
+        'kd-store': 'package',
+        'control-panel': 'settings',
+        'python-shell': 'python',
+        'camera': 'camera',
+        'recycle-bin': 'trash',
+        'chat': 'users',
+        'code-studio': 'code',
+        'sysmanager': 'sys',
+        'file-dialog': 'app',
+        'mmc': 'policy',
+        'settings': 'settings'
     };
 
     /* 应用中文名表 */
@@ -101,8 +101,9 @@
     function iconFor(id, fallback) {
         if (APP_ICONS[id]) { return APP_ICONS[id]; }
         var raw = String(fallback || '');
-        if (EMOJI_RE.test(raw)) { return raw; }
-        return '🚀';
+        /* fallback 现在已经是 SVG 图标名 */
+        if (raw && raw !== 'undefined' && raw !== 'null') { return raw; }
+        return 'app';
     }
 
     function nameFor(id, fallback) {
@@ -172,11 +173,11 @@
         GDI.FillRect(surface.dc, 1, 1, W - 2, HEADER_H, t.surfaceAlt);
         GDI.SelectObject(surface.dc, RES.font('iconLarge'));
         GDI.SetTextColor(surface.dc, t.text);
-        GDI.DrawText(surface.dc, '🖥️', 14, 8);
+        RES.drawIcon(surface.dc, 'computer', 14, 8, 16);
 
         GDI.SelectObject(surface.dc, RES.font('title'));
         GDI.SetTextColor(surface.dc, t.text);
-        GDI.DrawText(surface.dc, 'EZNT', 58, 12);
+RES.drawIcon(surface.dc, 'EZNT', 58, 12, 18);
 
         var user = api.advapi.GetCurrentUser();
         var uname = (user.status === S.OK && user.value) ? user.value.name : '用户';
@@ -204,7 +205,7 @@
 
             GDI.SelectObject(surface.dc, RES.font('iconLarge'));
             GDI.SetTextColor(surface.dc, t.text);
-            GDI.DrawText(surface.dc, it.icon, 14, y + 3);
+            RES.drawIcon(surface.dc, it.icon, 14, y + 3, 18);
 
             GDI.SelectObject(surface.dc, RES.font('ui'));
             GDI.SetTextColor(surface.dc, t.text);
@@ -216,11 +217,11 @@
         GDI.FillRect(surface.dc, 1, fy, W - 2, FOOTER_H - 1, t.surfaceAlt);
         GDI.SelectObject(surface.dc, RES.font('ui'));
         GDI.SetTextColor(surface.dc, t.text);
-        GDI.DrawText(surface.dc, '⚙️', 14, fy + 10);
+        RES.drawIcon(surface.dc, 'settings', 14, fy + 10, 16);
         GDI.DrawText(surface.dc, '设置', 46, fy + 12);
 
         GDI.SetTextAlign(surface.dc, 'right');
-        GDI.DrawText(surface.dc, '电源  ⏻', W - 16, fy + 12);
+        GDI.DrawText(surface.dc, '电源', W - 16, fy + 12);
         GDI.SetTextAlign(surface.dc, 'left');
     }
 
@@ -236,12 +237,12 @@
 
         state.items = collectApps();
         state.scroll = 0;
-        /* 菜单要尽量完整显示所有应用：先按内容算高度，
-         * 只有超出可视区域时才收缩（此时才需要滚动）。 */
+ /* 菜单要尽量完整显示所有应用先按内容算高度
+ * 只有超出可视区域时才收缩此时才需要滚动。 */
         var wantH = HEADER_H + 6 + state.items.length * ROW_H + FOOTER_H + 10;
         var availH = host.clientHeight - 44;   /* 上方只留任务栏高度 + 4px */
         var h = Math.max(180, Math.min(availH, wantH));
-        /* 高度必须是整行数，否则最后一行会被截掉一半 */
+ /* 高度必须是整行数否则最后一行会被截掉一半 */
         var usable = h - HEADER_H - 6 - FOOTER_H;
         var rowsFit = Math.max(1, Math.floor(usable / ROW_H));
         h = HEADER_H + 6 + Math.min(rowsFit, state.items.length) * ROW_H + FOOTER_H;
@@ -278,7 +279,7 @@
 
     function toggle() { return state.open ? close() : open(); }
 
-    /** 客户端 y 坐标 -> 应用行索引（-1 表示不是应用行） */
+ /** 客户端 y 坐标 > 应用行索引1 表示不是应用行 */
     function itemAt(clientY) {
         var r = state.surface ? state.surface.element.getBoundingClientRect() : null;
         if (!r) { return -1; }
@@ -292,7 +293,7 @@
         return idx;
     }
 
-    /** 客户端 y 坐标 -> 该行的屏幕中心 y（测试与自动化用） */
+ /** 客户端 y 坐标 > 该行的屏幕中心 y测试与自动化用 */
     function rowScreenY(index) {
         var r = state.surface ? state.surface.element.getBoundingClientRect() : null;
         if (!r) { return -1; }
@@ -301,7 +302,7 @@
         return Math.round(r.top + HEADER_H + 6 + vi * ROW_H + ROW_H / 2);
     }
 
-    /** scrollTo(index) - 把某一项滚动到可视区域内 */
+ /** scrollTo(index) 把某一项滚动到可视区域内 */
     function scrollTo(index) {
         if (!state.surface) { return CORE.fail(S.ENOENT, { reason: '菜单未打开' }); }
         var r = state.surface.element.getBoundingClientRect();
@@ -349,7 +350,7 @@
 
         on('wheel', function (ev) {
             ev.preventDefault();
-            var delta = ev.deltaY > 0 ? 1 : -1;
+            var delta = ev.deltaY > 0 ? 1 : 1;
             var listTop = HEADER_H + 6;
             var listBottom = el.getBoundingClientRect().height - FOOTER_H;
             var visibleRows = Math.max(1, Math.floor((listBottom - listTop) / ROW_H));
