@@ -114,7 +114,7 @@
 
             var x = PAD;
             if (this.showIcons && item.icon) {
-                GDI.DrawText(dc, item.icon, x, y + 4);
+                try { G.ezn32.ui.res.drawIcon(dc, item.icon, x, y + 3, 14); } catch (_) {}
                 x += 26;
             }
             GDI.DrawTextTruncated(dc, item.text || '', x, y + 4, textW - (x - PAD));

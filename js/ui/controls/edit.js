@@ -1,25 +1,25 @@
 /* =====================================================================
- * EZNT - Ecosystem Native Technology
+ * EZNT Ecosystem Native Technology
  * EznK Architecture | Ezn32 UI
  *
  *   File    : js/ui/controls/edit.js
  *   Module  : ezn32.ui.controls.Edit
  *   Layer   : Ezn32 UI
  *
- * ---------------------------------------------------------------------
+ * 
  * 职责 (RESPONSIBILITY)
- * ---------------------------------------------------------------------
- *   A text editor control: single-line and multi-line. This is the control
+ * 
+ * A text editor control: singleline and multiline. This is the control
  *   the .exc `<edit>`, the file editor, the code editor and the KD console
  *   all use.
  *
  *   Supported:
- *     - typing, backspace, delete, arrow keys, home/end
- *     - Ctrl+A / Ctrl+C / Ctrl+V (through the kernel clipboard)
- *     - selection by drag; caret rendering
- *     - single-line scroll (horizontal) and multi-line scroll (vertical)
- *     - placeholder text (ASCII)
- *     - read-only mode
+ * typing, backspace, delete, arrow keys, home/end
+ * Ctrl+A / Ctrl+C / Ctrl+V (through the kernel clipboard)
+ * selection by drag; caret rendering
+ * singleline scroll (horizontal) and multiline scroll (vertical)
+ * placeholder text (ASCII)
+ * readonly mode
  *
  *   Text is ALWAYS ASCII on screen (rule #10): input events are filtered
  *   and the value is stripped. The raw user string is kept only when
@@ -80,7 +80,7 @@
     Edit.prototype = Object.create(CTRL.prototype);
     Edit.prototype.constructor = Edit;
 
-    /* ---------------- text helpers ---------------- */
+ /* text helpers */
 
     Edit.prototype.sanitize = function (str) {
         if (this.allowUnicode) { return String(str); }
@@ -121,7 +121,7 @@
         return { row: lines.length - 1, col: lines[lines.length - 1].length };
     };
 
-    /* ---------------- painting ---------------- */
+ /* painting */
 
     Edit.prototype.onPaint = function (dc) {
         var t = RES.theme().value;
@@ -193,7 +193,7 @@
         }
     };
 
-    /* ---------------- editing operations ---------------- */
+ /* editing operations */
 
     Edit.prototype.getSelected = function () {
         var from = Math.min(this.selStart, this.selEnd);
@@ -244,7 +244,7 @@
     };
 
     /**
-     * imeRect() - 控件在视口中的矩形，给隐藏 textarea 定位，
+ * imeRect() 控件在视口中的矩形给隐藏 textarea 定位
      * 让移动端输入法候选框跟着光标走。
      */
     Edit.prototype.imeRect = function () {
@@ -285,7 +285,7 @@
         return true;
     };
 
-    /* ---------------- keyboard ---------------- */
+ /* keyboard */
 
     Edit.prototype.onControlMessage = function (msg) {
         var self = this;
@@ -293,7 +293,7 @@
             this.focused = true;
             this.startCaret();
             this.invalidate();
-            /* 把焦点交给隐藏 textarea：移动端才会弹输入法，桌面端才有 IME 合成 */
+ /* 把焦点交给隐藏 textarea移动端才会弹输入法桌面端才有 IME 合成 */
             try {
                 var IME = G.EznK.Ui && G.EznK.Ui.IME;
                 if (IME && IME.focus) { IME.focus(this, this.imeRect()); }
@@ -310,7 +310,7 @@
             return 'blur';
         }
         if (msg.type === 'contextmenu') {
-            /* 编辑框右键菜单：复制 / 剪切 / 粘贴 / 全选（Windows 习惯） */
+ /* 编辑框右键菜单复制 / 剪切 / 粘贴 / 全选Windows 习惯 */
             var dcm = msg.data || {};
             var selfC = this;
             var hasSel = this.selStart !== this.selEnd;
@@ -319,17 +319,17 @@
             CM.Show({
                 x: dcm.screenX || 0, y: dcm.screenY || 0,
                 items: [
-                    { text: '撤销', icon: '↶', shortcut: 'Ctrl+Z',
+                    { text: '撤销', icon: '', shortcut: 'Ctrl+Z',
                       onClick: function () { selfC.handleKey({ key: 'z', ctrlKey: true }); } },
                     { separator: true },
-                    { text: '剪切', icon: '✂️', shortcut: 'Ctrl+X', enabled: hasSel,
+                    { text: '剪切', icon: '', shortcut: 'Ctrl+X', enabled: hasSel,
                       onClick: function () { selfC.handleKey({ key: 'x', ctrlKey: true }); } },
-                    { text: '复制', icon: '📋', shortcut: 'Ctrl+C', enabled: hasSel,
+                    { text: '复制', icon: 'policy', shortcut: 'Ctrl+C', enabled: hasSel,
                       onClick: function () { selfC.handleKey({ key: 'c', ctrlKey: true }); } },
-                    { text: '粘贴', icon: '📥', shortcut: 'Ctrl+V',
+                    { text: '粘贴', icon: 'download', shortcut: 'Ctrl+V',
                       onClick: function () { selfC.handleKey({ key: 'v', ctrlKey: true }); } },
                     { separator: true },
-                    { text: '全选', icon: '⬚', shortcut: 'Ctrl+A',
+                    { text: '全选', icon: '', shortcut: 'Ctrl+A',
                       onClick: function () { selfC.selectAll(); } }
                 ]
             });
@@ -357,7 +357,7 @@
                 return 'inserted';
             }
         }
-        /* 输入法合成：把候选文本作为预览插入提示（不真正写入，等 compositionend） */
+ /* 输入法合成把候选文本作为预览插入提示不真正写入等 compositionend */
         if (msg.type === 'compositionupdate') {
             return 'composing';
         }
@@ -369,8 +369,8 @@
             }
         }
         if (msg.type === 'click' || msg.type === 'mousedown') {
-            var x = (msg.data && typeof msg.data.x === 'number') ? msg.data.x : -this.x;
-            var y = (msg.data && typeof msg.data.y === 'number') ? msg.data.y : -this.y;
+            var x = (msg.data && typeof msg.data.x === 'number') ? msg.data.x : this.x;
+            var y = (msg.data && typeof msg.data.y === 'number') ? msg.data.y : this.y;
             var row = this.multiline ? Math.floor((y - 2) / this.lineHeight) + this.scrollTop : 0;
             var line = (this.lines()[row] || '');
             var col = this.columnAt(line, x - 4 + this.scrollLeft);
@@ -398,7 +398,7 @@
 
     Edit.prototype.handleKey = function (d) {
         var key = d.key;
-        /* Mac 用 Cmd（metaKey）代替 Ctrl */
+ /* Mac 用 CmdmetaKey代替 Ctrl */
         var ctrl = d.ctrlKey === true || d.metaKey === true;
         var shift = d.shiftKey === true;
 
@@ -406,7 +406,7 @@
         if (ctrl && (key === 'c' || key === 'C')) {
             var copied = this.getSelected() || this.value;
             G.ezn32.ui.__clipboard.set(copied);
-            /* 同时写入系统剪贴板，和外部程序互通 */
+ /* 同时写入系统剪贴板和外部程序互通 */
             try {
                 var IMEc = G.EznK.Ui && G.EznK.Ui.IME;
                 if (IMEc && IMEc.writeClipboard) { IMEc.writeClipboard(copied); }
@@ -425,7 +425,7 @@
             return 'cut';
         }
         if (ctrl && (key === 'v' || key === 'V')) {
-            /* 优先内存剪贴板（同步），异步再向系统剪贴板补齐 */
+ /* 优先内存剪贴板同步异步再向系统剪贴板补齐 */
             var mem = G.ezn32.ui.__clipboard.get();
             if (mem) { this.insert(mem); }
             try {
@@ -522,7 +522,7 @@
         return null;
     };
 
-    /* ---------------- caret blink ---------------- */
+ /* caret blink */
 
     Edit.prototype.startCaret = function () {
         var self = this;

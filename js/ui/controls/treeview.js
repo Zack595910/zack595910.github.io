@@ -166,7 +166,7 @@
 
             if (row.node.icon) {
                 GDI.SetTextColor(dc, t.text);
-                GDI.DrawText(dc, row.node.icon, x, y + 4);
+                try { G.ezn32.ui.res.drawIcon(dc, row.node.icon, x, y + 3, 14); } catch (_) {}
                 x += 26;
             }
 
