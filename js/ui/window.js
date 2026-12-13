@@ -1,33 +1,33 @@
 /* =====================================================================
- * EZNT - Ecosystem Native Technology
+ * EZNT Ecosystem Native Technology
  * EznK Architecture | Ezn32 UI
  *
  *   File    : js/ui/window.js
  *   Module  : EznK.Ui.Window  (alias: ezn32.ui.Window)
  *   Layer   : Ezn32 UI
  *
- * ---------------------------------------------------------------------
+ * 
  * 职责 (RESPONSIBILITY)
- * ---------------------------------------------------------------------
+ * 
  *   The window object: the topmost container of Ezn32 UI. It owns the
  *   surface, the container control, the title bar, the border, the resize
  *   grips and the drag / resize interaction state machine.
  *
- *   Windows are PIXEL-DRAWN: title bar, close / minimize / maximize
+ * Windows are PIXELDRAWN: title bar, close / minimize / maximize
  *   buttons, border and grips are painted by this module on a canvas.
  *   There is no CSS window chrome anywhere in EZNT.
  *
- *   Creation path (strictly one-way):
+ * Creation path (strictly oneway):
  *     ezn32.ui.Window.Create(spec)
- *        -> ezn32.api.user.CreateWindow(spec)      (state + process)
- *        -> ui/canvas.CreateForParent(desktop)     (surface)
- *        -> Container control + TitleBar + ClientArea
+ * > ezn32.api.user.CreateWindow(spec) (state + process)
+ * > ui/canvas.CreateForParent(desktop) (surface)
+ * > Container control + TitleBar + ClientArea
  *
  *   Interactions:
- *     drag title bar  -> move
- *     drag edge/corner-> resize (8 grips)
- *     double-click    -> maximize / restore
- *     close button    -> destroy
+ * drag title bar > move
+ * drag edge/corner> resize (8 grips)
+ * doubleclick > maximize / restore
+ * close button > destroy
  *
  *   Lifecycle: destroy() releases the surface, disposes the control tree,
  *   and calls ezn32.api.user.DestroyWindow (which kills the process and
@@ -73,7 +73,7 @@
     var desktopHost = null;
     var seq = 0;
 
-    /** setDesktop(hostElement) - the parent element for window canvases. */
+ /** setDesktop(hostElement) the parent element for window canvases. */
     function setDesktop(el) {
         if (!el || el.nodeType !== 1) { return fail(S.EINVAL, { reason: 'desktop element required' }); }
         desktopHost = el;
@@ -150,14 +150,13 @@
 
         GDI.FillRect(dc, 0, 0, this.width, this.height, bg);
 
-        /* icon */
-        var iconText = this.win.icon || '[W]';
-        GDI.SelectObject(dc, RES ? RES.font('title') : null);
-        GDI.SetTextColor(dc, fg);
-        GDI.DrawText(dc, iconText, 8, 7);
-
-        /* caption (ASCII enforced by gdi.DrawText) */
-        var iconW = GDI.MeasureText(iconText, RES ? RES.font('title') : null).value.width;
+        /* 图标：SVG 绘制（不再在标题栏里画字符/emoji） */
+        var iconName = this.win.icon || 'window';
+        var iconSize = 16;
+        var iconW = iconSize;
+        if (RES && RES.drawIcon) {
+            RES.drawIcon(dc, iconName, 8, Math.round((this.height - iconSize) / 2), iconSize);
+        }
         var captionMax = this.width - iconW - 16 - this.buttons.length * 30 - 8;
         GDI.DrawTextTruncated(dc, this.win.title || '', 8 + iconW + 6, 7, Math.max(20, captionMax));
 
@@ -170,18 +169,18 @@
             } else if (hover) {
                 GDI.FillRect(dc, b.x, b.y, b.w, b.h, 'rgba(255,255,255,0.18)');
             }
-            GDI.SetTextColor(dc, hover && b.kind === 'close' ? '#FFFFFF' : fg);
-            GDI.SetTextAlign(dc, 'center');
-            /* 与 PTD.html 一致：─ 最小化、□ 最大化（还原为 ❐）、✕ 关闭。
-             * 用较大的字号并垂直居中，让图标清晰可见。 */
-            var glyph;
-            if (b.kind === 'close') { glyph = '✕'; }
-            else if (b.kind === 'min') { glyph = '─'; }
-            else { glyph = self.win.maximized ? '❐' : '□'; }
-            GDI.SelectObject(dc, RES.font('titleGlyph'));
-            var gy = b.y + Math.round((b.h - RES.font('titleGlyph').size) / 2) - 1;
-            GDI.DrawText(dc, glyph, b.x + Math.round(b.w / 2), gy, b.w);
-            GDI.SetTextAlign(dc, 'left');
+            /* 窗口按钮：SVG 图标（关闭 / 最小化 / 最大化 / 还原） */
+            var glyphName;
+            if (b.kind === 'close') { glyphName = 'close'; }
+            else if (b.kind === 'min') { glyphName = 'minimize'; }
+            else { glyphName = self.win.maximized ? 'restoreWin' : 'maximize'; }
+            var gs = 10;
+            var gx = b.x + Math.round((b.w - gs) / 2);
+            var gy = b.y + Math.round((b.h - gs) / 2);
+            if (RES && RES.drawIcon) {
+                RES.drawIcon(dc, glyphName, gx, gy, gs,
+                    (hover && b.kind === 'close') ? '#FFFFFF' : fg);
+            }
         });
     };
 
@@ -261,7 +260,7 @@
         this.__isWindow = true;
         this.id = s.id || null;
         this.title = typeof s.title === 'string' ? s.title : 'Window';
-        this.icon = typeof s.icon === 'string' ? s.icon : '[W]';
+        this.icon = typeof s.icon === 'string' ? s.icon : 'window';
         this.width = num(s.width, 480);
         this.height = num(s.height, 360);
         this.x = num(s.x, 60);
@@ -299,19 +298,19 @@
     function num(v, d) { return (typeof v === 'number' && isFinite(v)) ? Math.round(v) : d; }
 
     /**
-     * Create(spec) -> { status, value: CtlWindow }
+ * Create(spec) > { status, value: CtlWindow }
      *   spec intentionally mirrors ezn32.api.user.CreateWindow.
      */
     /* =================================================================
-     * 进程退出 -> 窗口销毁
-     * --------------------------------------------------------------
-     * 任务管理器"结束任务"走的是 SRM.killProcess，它只从进程表删除记录
+ * 进程退出 > 窗口销毁
+ * 
+ * 任务管理器"结束任务"走的是 SRM.killProcess它只从进程表删除记录
      * 并发出 process:exit 事件。USER 层的窗口对象和 UI 层的 canvas 窗口
-     * 是两套东西，销毁 USER 窗口不会自动收掉画布上的窗口。
+ * 是两套东西销毁 USER 窗口不会自动收掉画布上的窗口。
      *
-     * 所以在 UI 层订阅 process:exit：哪个窗口的 pid 被杀了，就把那个
-     * 窗口真正销毁掉。这样任何来源的结束进程（任务管理器、sys 脚本、
-     * killProcess 直接调用）都能让窗口消失。
+ * 所以在 UI 层订阅 process:exit哪个窗口的 pid 被杀了就把那个
+ * 窗口真正销毁掉。这样任何来源的结束进程任务管理器、sys 脚本、
+ * killProcess 直接调用都能让窗口消失。
      * ============================================================== */
     var processWatcherBound = false;
     function bindProcessWatcher() {
@@ -328,7 +327,7 @@
                 if (!w || w.destroyed) { return; }
                 var wPid = w.pid || (w.api && w.api.pid) || null;
                 if (wPid && wPid === pid) {
-                    /* 直接走 UI 的 destroy（会触发 onDestroy、清理 DOM），
+ /* 直接走 UI 的 destroy会触发 onDestroy、清理 DOM
                      * 但不要再回头调 USER.DestroyWindow 造成递归。 */
                     try { w.destroy(); } catch (_) {}
                 }
@@ -361,7 +360,7 @@
         if (apiRes.status !== S.OK) { return apiRes; }
         w.api = apiRes.value;
         w.id = apiRes.value.id;
-        /* 记住 pid：杀掉这个进程时 UI 层要能找到对应窗口 */
+ /* 记住 pid杀掉这个进程时 UI 层要能找到对应窗口 */
         w.pid = apiRes.value.pid || null;
         bindProcessWatcher();
 
@@ -381,14 +380,14 @@
         w.surface.element.style.left = w.x + 'px';
         w.surface.element.style.top = w.y + 'px';
         w.surface.element.style.zIndex = String(10 + Object.keys(live).length);
-        /* 画布必须能接收键盘事件（编辑框输入、方向键导航都依赖于此） */
+ /* 画布必须能接收键盘事件编辑框输入、方向键导航都依赖于此 */
         w.surface.element.setAttribute('tabindex', '0');
         w.surface.element.style.outline = 'none';
 
         /* 3) control tree */
         w.root = new WindowRoot();
-        /* 根控件的 owner 必须是本窗口的画布，否则整棵控件树的
-         * invalidate() 都无处可去（子控件从父控件继承 owner），
+ /* 根控件的 owner 必须是本窗口的画布否则整棵控件树的
+ * invalidate() 都无处可去子控件从父控件继承 owner
          * 表现为"控件状态变了但界面不重绘"。 */
         w.root.owner = w.surface;
         w.root.kind = 'window-root';
@@ -447,7 +446,7 @@
 
         on('mousedown', function (ev) {
             var p = localPoint(w, ev);
-            /* 先算命中的控件：如果是可编辑的，activate 别再抢焦点 */
+ /* 先算命中的控件如果是可编辑的activate 别再抢焦点 */
             var downHit = w.root.hitTestTree(p.x, p.y);
             var editable = false;
             try {
@@ -459,10 +458,10 @@
                 }
             } catch (_) {}
             w.activate(editable);
-            /* 阻止浏览器的默认聚焦：canvas 有 tabindex=0，浏览器会在
-             * mousedown 之后自动 focus 它，把输入法需要的焦点再次抢走。 */
+ /* 阻止浏览器的默认聚焦canvas 有 tabindex=0浏览器会在
+ * mousedown 之后自动 focus 它把输入法需要的焦点再次抢走。 */
             if (editable && ev.preventDefault) { ev.preventDefault(); }
-            /* 右键：派发 contextmenu 给命中的控件（列表、表格、桌面等用它弹菜单） */
+ /* 右键派发 contextmenu 给命中的控件列表、表格、桌面等用它弹菜单 */
             if (ev.button === 2) {
                 var rcTarget = w.root.hitTestTree(p.x, p.y);
                 if (rcTarget) {
@@ -472,12 +471,12 @@
                 }
                 return;
             }
-            /* 记录按下的控件，抬起时比对才能判定为一次 click */
+ /* 记录按下的控件抬起时比对才能判定为一次 click */
             w._downTarget = w.root.hitTestTree(p.x, p.y);
             routeDown(w, p, ev);
-            /* 若进入了拖拽/调整状态，立刻把后续 move/up 提到 window 上，
-             * 并马上让内容宿主（KD iframe）交出鼠标事件 —— 必须在这一刻
-             * 就做，否则第一帧 mousemove 会落进 iframe 被它吃掉。 */
+ /* 若进入了拖拽/调整状态立刻把后续 move/up 提到 window 上
+ * 并马上让内容宿主KD iframe交出鼠标事件 —— 必须在这一刻
+ * 就做否则第一帧 mousemove 会落进 iframe 被它吃掉。 */
             if (w.dragging || w.resizing) {
                 if (typeof w._kdSync === 'function') {
                     try { w._kdSync(); } catch (_) {}
@@ -486,7 +485,7 @@
             }
         });
 
-        /* 阻止浏览器自带右键菜单，让 canvas 内的右键菜单生效 */
+ /* 阻止浏览器自带右键菜单让 canvas 内的右键菜单生效 */
         on('contextmenu', function (ev) {
             ev.preventDefault();
         });
@@ -497,13 +496,13 @@
             routeMove(w, p, ev);
         });
 
-        /* -----------------------------------------------------------------
+ /* 
          * 拖拽 / 调整大小期间把 move+up 提升到 window 上。
          *
-         * 为什么必须这样：鼠标一旦移出窗口画布的 DOM 边界，浏览器就不再
-         * 向画布派发 mousemove/mouseup，拖拽会立刻断掉 —— 这正是"调大小
+ * 为什么必须这样鼠标一旦移出窗口画布的 DOM 边界浏览器就不再
+ * 向画布派发 mousemove/mouseup拖拽会立刻断掉 —— 这正是"调大小
          * 没反应 / 一拖就停"的根源。捕获阶段挂在 window 上才能全程跟踪。
-         * -------------------------------------------------------------- */
+ * */
         var dragCapture = null;
         function ensureCapture() {
             if (dragCapture) { return; }
@@ -529,11 +528,11 @@
         }
         w._ensureDragCapture = ensureCapture;
         w._releaseDragCapture = releaseCapture;
-        /* 双击检测：浏览器原生 dblclick 依赖两次 click 的时序，
-         * 自动化输入（CDP）与触屏都可能拿不到。这里在 mouseup 里
-         * 自己做基于时间与位置的判定，保证双击一定可用。 */
+ /* 双击检测浏览器原生 dblclick 依赖两次 click 的时序
+ * 自动化输入CDP与触屏都可能拿不到。这里在 mouseup 里
+ * 自己做基于时间与位置的判定保证双击一定可用。 */
         var lastClickAt = 0;
-        var lastClickPt = { x: -999, y: -999 };
+        var lastClickPt = { x: 999, y: 999 };
         var DBL_MS = 500;
         var DBL_DIST = 8;
 
@@ -546,16 +545,16 @@
             w.root.dispatch('mouseup', { event: ev, x: p.x, y: p.y });
             dispatchTree(w, 'mouseup', { event: ev, x: p.x, y: p.y });
 
-            /* 派发 click：按下与抬起在同一个控件上才算一次点击。
-             * ListBox / Table / TreeView / CheckBox 都依赖 click 事件，
-             * 以前 window 层从不派发它，这些控件因此"点了没反应"。 */
+ /* 派发 click按下与抬起在同一个控件上才算一次点击。
+ * ListBox / Table / TreeView / CheckBox 都依赖 click 事件
+ * 以前 window 层从不派发它这些控件因此"点了没反应"。 */
             if (!wasDragging && !wasResizing && w._downTarget) {
                 var upTarget = w.root.hitTestTree(p.x, p.y);
                 if (upTarget && upTarget === w._downTarget) {
                     var clicked = upTarget.dispatch('click', { event: ev, x: p.x, y: p.y });
                     if (clicked) { w.surface.invalidate(); }
 
-                    /* 双击判定：同一控件、短时间内、位置接近 */
+ /* 双击判定同一控件、短时间内、位置接近 */
                     var now = Date.now();
                     var near = Math.abs(p.x - lastClickPt.x) <= DBL_DIST &&
                                Math.abs(p.y - lastClickPt.y) <= DBL_DIST;
@@ -585,7 +584,7 @@
             dispatchTree(w, 'wheel', { event: ev, x: p.x, y: p.y, deltaY: ev.deltaY });
         });
         on('mouseleave', function () {
-            /* 鼠标离开整个窗口：向整条 hover 链派发 mouseleave 并清空 */
+ /* 鼠标离开整个窗口向整条 hover 链派发 mouseleave 并清空 */
             var chain = w._hoverChain || [];
             for (var i = 0; i < chain.length; i++) {
                 chain[i].dispatch('mouseleave', {});
@@ -595,12 +594,12 @@
             w.surface.invalidate();
         });
 
-        /* -----------------------------------------------------------------
+ /* 
          * 键盘事件
-         *   发给窗口内**当前聚焦的控件**（Edit / ListBox / Table / TreeView /
-         *   Button 都可能需要键盘）。找不到聚焦控件时发给窗口根，
-         *   让窗口级快捷键（Esc 关闭菜单等）仍然生效。
-         * -------------------------------------------------------------- */
+ * 发给窗口内**当前聚焦的控件**Edit / ListBox / Table / TreeView /
+ * Button 都可能需要键盘。找不到聚焦控件时发给窗口根
+ * 让窗口级快捷键Esc 关闭菜单等仍然生效。
+ * */
         function focusedControl() {
             var found = null;
             (function walk(c) {
@@ -633,9 +632,9 @@
             var target = focusedControl() || w.root;
             var handled = target.dispatch('keydown', keyData(ev));
 
-            /* 可打印字符：keydown 未处理时插入。
-             * 但如果焦点在 IME 的隐藏 textarea 上，字符会通过它的
-             * input 事件送进来 —— 这里必须跳过，否则每个字符插两次。 */
+ /* 可打印字符keydown 未处理时插入。
+ * 但如果焦点在 IME 的隐藏 textarea 上字符会通过它的
+ * input 事件送进来 —— 这里必须跳过否则每个字符插两次。 */
             var imeOwns = false;
             try {
                 var IMEk = G.EznK.Ui && G.EznK.Ui.IME;
@@ -651,7 +650,7 @@
                 }
             }
 
-            /* Backspace / Tab / 方向键会滚动页面，输入框获得焦点时必须拦下 */
+ /* Backspace / Tab / 方向键会滚动页面输入框获得焦点时必须拦下 */
             if (handled && (ev.key === 'Backspace' || ev.key === 'Tab' ||
                     ev.key === 'ArrowUp' || ev.key === 'ArrowDown' ||
                     ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' ||
@@ -662,9 +661,9 @@
         });
 
         /* 只从 keydown 派发字符插入。
-         * 之前 keydown 与 keypress 都派发 'char'，导致每个字符插入两次
-         * （输入 "abc" 得到 "aabbcc"）。浏览器在派发 keypress 前也会
-         * 触发 keydown，二者只需保留一个通道。 */
+ * 之前 keydown 与 keypress 都派发 'char'导致每个字符插入两次
+ * 输入 "abc" 得到 "aabbcc"。浏览器在派发 keypress 前也会
+ * 触发 keydown二者只需保留一个通道。 */
         on('keypress', function (ev) {
             ev.preventDefault();
         });
@@ -712,25 +711,25 @@
     function routeMove(w, p, ev) {
         var target = w.root.hitTestTree(p.x, p.y);
 
-        /* -----------------------------------------------------------------
+ /* 
          * 鼠标进入/离开跟踪
-         *   按钮的点击判定依赖 (hover && pressed)，因此必须在命中变化时
-         *   显式派发 mouseenter / mouseleave，否则 hover 永远为 false，
-         *   按钮就"点了没反应"。这里同时处理整条祖先链，保证嵌套控件
-         *   （内容区里的按钮）也能正确获得 enter/leave。
-         * -------------------------------------------------------------- */
+ * 按钮的点击判定依赖 (hover && pressed)因此必须在命中变化时
+ * 显式派发 mouseenter / mouseleave否则 hover 永远为 false
+ * 按钮就"点了没反应"。这里同时处理整条祖先链保证嵌套控件
+ * 内容区里的按钮也能正确获得 enter/leave。
+ * */
         var prev = w._hoverChain || [];
         var chain = [];
         var walk = target;
         while (walk) { chain.unshift(walk); walk = walk.parent; }
 
-        /* 离开：在 prev 中但不在 chain 中的控件 */
+ /* 离开在 prev 中但不在 chain 中的控件 */
         for (var i = 0; i < prev.length; i++) {
             if (chain.indexOf(prev[i]) === -1) {
                 prev[i].dispatch('mouseleave', { event: ev, x: p.x, y: p.y });
             }
         }
-        /* 进入：在 chain 中但不在 prev 中的控件 */
+ /* 进入在 chain 中但不在 prev 中的控件 */
         for (var j = 0; j < chain.length; j++) {
             if (prev.indexOf(chain[j]) === -1) {
                 chain[j].dispatch('mouseenter', { event: ev, x: p.x, y: p.y });
@@ -784,9 +783,9 @@
      * ============================================================== */
 
     CtlWindow.prototype.activate = function (skipFocus) {
-        /* 不要无条件把焦点抢回 canvas：编辑控件聚焦后，我们故意把真实的
-         * DOM 焦点交给隐藏 textarea（移动端才会弹输入法）。这里如果
-         * 无条件 focus(canvas)，点一次输入框就又把焦点抢走，输入法立刻收起。
+ /* 不要无条件把焦点抢回 canvas编辑控件聚焦后我们故意把真实的
+ * DOM 焦点交给隐藏 textarea移动端才会弹输入法。这里如果
+ * 无条件 focus(canvas)点一次输入框就又把焦点抢走输入法立刻收起。
          * skipFocus=true 时不碰 DOM 焦点。 */
         if (!skipFocus) {
             var imeActive = false;
@@ -828,7 +827,7 @@
     CtlWindow.prototype.endDrag = function () {
         this.dragging = false;
         this.dragStart = null;
-        /* 拖动结束后让内容宿主恢复可交互（KD iframe 的 pointer-events） */
+ /* 拖动结束后让内容宿主恢复可交互KD iframe 的 pointerevents */
         if (typeof this._kdSync === 'function') {
             try { this._kdSync(); } catch (_) {}
         }
@@ -841,8 +840,8 @@
         w.y = Math.max(0, w.dragStart.wy + (ev.clientY - w.dragStart.my));
         w.surface.element.style.left = w.x + 'px';
         w.surface.element.style.top = w.y + 'px';
-        /* 通知窗口内容的宿主（KD iframe 等）跟随移动。
-         * 这些宿主是真实 DOM 元素，不会随 canvas 自动重绘。 */
+ /* 通知窗口内容的宿主KD iframe 等跟随移动。
+ * 这些宿主是真实 DOM 元素不会随 canvas 自动重绘。 */
         if (typeof w._kdSync === 'function') {
             try { w._kdSync(); } catch (_) {}
         }
@@ -876,8 +875,8 @@
         w.resizing = false;
         w.resizeGrip = null;
         w.resizeStart = null;
-        /* 先清状态再通知宿主，否则宿主看到的仍是 resizing=true，
-         * 会把 pointer-events 又设回 none。 */
+ /* 先清状态再通知宿主否则宿主看到的仍是 resizing=true
+ * 会把 pointerevents 又设回 none。 */
         if (typeof w._kdSync === 'function') {
             try { w._kdSync(); } catch (_) {}
         }
@@ -889,15 +888,15 @@
      * applyGeometry(w, x, y, width, height)
      *   设置窗口几何并**正确地**让内容自适应。
      *
-     *   顺序至关重要：
-     *     1. 在改尺寸之前记录旧客户区尺寸（即自适应基准）；
-     *     2. 改窗口、客户区尺寸；
-     *     3. 用「旧尺寸 -> 新尺寸」驱动自适应布局。
-     *   如果顺序反了，基准就等于新尺寸，布局不会发生任何变化 ——
+ * 顺序至关重要
+ * 1. 在改尺寸之前记录旧客户区尺寸即自适应基准
+ * 2. 改窗口、客户区尺寸
+ * 3. 用「旧尺寸 > 新尺寸」驱动自适应布局。
+ * 如果顺序反了基准就等于新尺寸布局不会发生任何变化 ——
      *   这正是之前"调整尺寸后内容不动 / 错位"的原因。
      */
     function applyGeometry(w, x, y, width, height) {
-        /* 1) 记录旧客户区尺寸（基准） */
+ /* 1) 记录旧客户区尺寸基准 */
         var oldCW = w.client ? w.client.width : 0;
         var oldCH = w.client ? w.client.height : 0;
         w._alPrevW = w.width;
@@ -926,18 +925,18 @@
             w.client.height = Math.max(1, w.height - M.titlebarHeight - M.borderWidth);
         }
 
-        /* 3) 自适应布局：用旧尺寸 -> 新尺寸驱动 */
+ /* 3) 自适应布局用旧尺寸 > 新尺寸驱动 */
         var newCW = w.client ? w.client.width : 0;
         var newCH = w.client ? w.client.height : 0;
         var resized = (oldCW !== newCW || oldCH !== newCH);
 
         if (resized && w.client) {
-            /* 3a) 智能自适应（应用未声明自己的布局时使用） */
+ /* 3a) 智能自适应应用未声明自己的布局时使用 */
             var AF = G.ezn32 && G.ezn32.ui && G.ezn32.ui.autofit;
             if (AF) {
                 try {
                     if (!w._autofitInfo) {
-                        /* 首次：以旧尺寸为基准建立锚定表 */
+ /* 首次以旧尺寸为基准建立锚定表 */
                         AF.capture(w, oldCW, oldCH);
                     }
                     AF.applyTo(w, oldCW, oldCH, newCW, newCH);
@@ -966,8 +965,8 @@
 
     /**
      * setBounds(x, y, width, height)
-     *   一次性设置位置与尺寸（应用需要程序化摆放窗口时使用）。
-     *   这是 applyGeometry 的公开入口，保证与拖拽调整走同一条路径。
+ * 一次性设置位置与尺寸应用需要程序化摆放窗口时使用。
+ * 这是 applyGeometry 的公开入口保证与拖拽调整走同一条路径。
      */
     CtlWindow.prototype.setBounds = function (x, y, width, height) {
         applyGeometry(this,
@@ -1009,8 +1008,8 @@
     CtlWindow.prototype.toggleMaximize = function () {
         if (!this.resizable) { return fail(S.EACCES, { reason: 'window is not resizable' }); }
         if (this.maximized) {
-            /* 先清最大化标志再改几何：applyGeometry 会触发布局与
-             * 内容宿主同步，宿主需要看到正确的新状态。 */
+ /* 先清最大化标志再改几何applyGeometry 会触发布局与
+ * 内容宿主同步宿主需要看到正确的新状态。 */
             this.maximized = false;
             if (this.preMax) {
                 applyGeometry(this, this.preMax.x, this.preMax.y, this.preMax.width, this.preMax.height);
@@ -1025,7 +1024,7 @@
             applyGeometry(this, 0, 0, W, H);
             USER.MaximizeWindow(this.id);
         }
-        /* 通知内容宿主（KD iframe 等）跟随最大化 / 还原后的新尺寸 */
+ /* 通知内容宿主KD iframe 等跟随最大化 / 还原后的新尺寸 */
         if (typeof this._kdSync === 'function') {
             try { this._kdSync(); } catch (_) {}
         }
@@ -1033,7 +1032,7 @@
         return ok(true);
     };
 
-    /** Client area control - the parent for application controls. */
+ /** Client area control the parent for application controls. */
     CtlWindow.prototype.getClient = function () { return this.client; };
 
     /** Add a control to the client area. */
@@ -1046,7 +1045,7 @@
         return ok(ctl);
     };
 
-    /** invalidate() - used by controls when they need a repaint. */
+ /** invalidate() used by controls when they need a repaint. */
     CtlWindow.prototype.invalidate = function () {
         if (this.surface) { this.surface.invalidate(); }
     };
@@ -1054,8 +1053,8 @@
     CtlWindow.prototype.destroy = function () {
         if (this.destroyed) { return ok(true); }
         this.destroyed = true;
-        /* 调用窗口自己的清理钩子：KD 应用要靠它移除 iframe、
-         * 应用要靠它注销订阅，否则关掉窗口后 DOM 会残留在页面上。 */
+ /* 调用窗口自己的清理钩子KD 应用要靠它移除 iframe、
+ * 应用要靠它注销订阅否则关掉窗口后 DOM 会残留在页面上。 */
         if (typeof this.onDestroy === 'function') {
             try { this.onDestroy(); } catch (err) {
                 var srmE = (G.EznK.Kernel && G.EznK.Kernel.SRM) || G.SRM;

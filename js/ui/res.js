@@ -271,114 +271,146 @@
      *   No emoji, no non-ASCII glyphs, ever.
      * ============================================================== */
 
+    /* =================================================================
+     * SVG 图标名映射
+     * --------------------------------------------------------------
+     * 值不再是 emoji，而是 js/ui/icons.js 里的图标名。
+     * 绘制统一走 Icon.draw(dc, name, ...)。
+     * ============================================================== */
     var ICONS = Object.freeze({
         /* ---- 文件与目录 ---- */
-        folder:      '📁',
-        folderOpen:  '📂',
-        file:        '📄',
-        text:        '📝',
-        image:       '🖼️',
-        video:       '🎬',
-        audio:       '🎵',
-        archive:     '🗜️',
-        json:        '🧾',
+        folder:      'folder',
+        folderOpen:  'folderOpen',
+        file:        'file',
+        text:        'text',
+        image:       'image',
+        video:       'video',
+        audio:       'audio',
+        archive:     'archive',
+        json:        'json',
 
         /* ---- 代码与脚本 ---- */
-        python:      '🐍',
-        rf:          '📜',
-        exc:         '⚙️',
-        kd:          '📦',
-        sys:         '🛠️',
+        python:      'python',
+        rf:          'rf',
+        exc:         'exc',
+        kd:          'kd',
+        sys:         'sys',
+        code:        'code',
 
         /* ---- 磁盘与设备 ---- */
-        drive:       '💿',
-        disk:        '💾',
-        computer:    '🖥️',
-        trash:       '🗑️',
-        printer:     '🖨️',
-        camera:      '📷',
-        microphone:  '🎤',
-        speaker:     '🔊',
-        usb:         '🔌',
-        network:     '🌐',
+        drive:       'drive',
+        disk:        'disk',
+        computer:    'computer',
+        trash:       'trash',
+        printer:     'file',
+        camera:      'camera',
+        microphone:  'microphone',
+        speaker:     'speaker',
+        usb:         'usb',
+        network:     'network',
 
         /* ---- 系统与界面 ---- */
-        window:      '🪟',
-        app:         '🚀',
-        settings:    '⚙️',
-        search:      '🔍',
-        power:       '🔌',
-        user:        '👤',
-        users:       '👥',
-        lock:        '🔒',
-        unlock:      '🔓',
-        shield:      '🛡️',
-        fire:        '🔥',
-        palette:     '🎨',
-        clock:       '🕐',
-        calendar:    '📅',
-        access:      '♿',
-        package:     '📦',
-        backup:      '💾',
-        restore:     '♻️',
-        registry:    '🗂️',
-        policy:      '📋',
-        console:     '🖥️',
-        process:     '📊',
-        service:     '🔧',
-        storage:     '💿',
-        display:     '🖼️',
-        monitor:     '🖥️',
-        theme:       '🎨',
-        info:        'ℹ️',
-        warning:     '⚠️',
-        error:       '❌',
-        success:     '✅',
-        help:        '❓',
-        close:       '❌',
-        minimize:    '➖',
-        maximize:    '⬜',
-        restoreWin:  '🔲',
-        chevronDown: '⬇️',
-        chevronUp:   '⬆️',
-        chevronRight:'➡️',
-        check:       '✔️',
-        arrowLeft:   '⬅️',
-        arrowRight:  '➡️',
-        arrowUp:     '⬆️',
-        arrowDown:   '⬇️',
-        star:        '⭐',
-        heart:       '❤️',
-        edit:        '✏️',
-        delete:      '🗑️',
-        refresh:     '🔄',
-        save:        '💾',
-        upload:      '📤',
-        download:    '📥',
-        plus:        '➕',
-        minus:       '➖',
-        menu:        '📋',
-        grid:        '🔲',
-        list:        '📋',
-        home:        '🏠',
-        back:        '⬅️',
-        forward:     '➡️',
-        pythonEnv:   '🐍',
-        wallpaper:   '🖼️',
-        screensaver: '💫',
-        volume:      '🔊',
-        wifi:        '📶',
-        battery:     '🔋',
-        fire:        '🔥',
-        bug:         '🐛',
-        terminal:    '⌨️',
-        editor:      '📝',
-        explorer:    '📁'
+        window:      'window',
+        app:         'app',
+        settings:    'settings',
+        search:      'search',
+        power:       'power',
+        user:        'user',
+        users:       'users',
+        lock:        'lock',
+        unlock:      'unlock',
+        shield:      'shield',
+        fire:        'warning',
+        palette:     'palette',
+        clock:       'clock',
+        calendar:    'calendar',
+        access:      'access',
+        package:     'package',
+        backup:      'backup',
+        restore:     'restore',
+        registry:    'registry',
+        policy:      'policy',
+        console:     'console',
+        process:     'process',
+        service:     'service',
+        storage:     'storage',
+        display:     'display',
+        monitor:     'monitor',
+        theme:       'theme',
+        info:        'info',
+        warning:     'warning',
+        error:       'error',
+        success:     'success',
+        help:        'help',
+        close:       'close',
+        minimize:    'minimize',
+        maximize:    'maximize',
+        restoreWin:  'restoreWin',
+        chevronDown: 'chevronDown',
+        chevronUp:   'chevronUp',
+        chevronRight:'chevronRight',
+        chevronLeft: 'chevronLeft',
+        chevrons:    'chevrons',
+        check:       'check',
+        arrowLeft:   'arrowLeft',
+        arrowRight:  'arrowRight',
+        arrowUp:     'arrowUp',
+        arrowDown:   'arrowDown',
+        star:        'star',
+        heart:       'heart',
+        edit:        'edit',
+        delete:      'delete',
+        refresh:     'refresh',
+        save:        'save',
+        upload:      'upload',
+        download:    'download',
+        plus:        'plus',
+        minus:       'minus',
+        menu:        'menu',
+        grid:        'grid',
+        list:        'list',
+        home:        'home',
+        back:        'back',
+        forward:     'forward',
+        pythonEnv:   'python',
+        wallpaper:   'wallpaper',
+        screensaver: 'screensaver',
+        volume:      'volume',
+        wifi:        'wifi',
+        battery:     'battery',
+        bug:         'bug',
+        terminal:    'terminal',
+        editor:      'editor',
+        explorer:    'explorer',
+        dot:         'dot',
+        trashEmpty:  'trashEmpty',
+
+        /* ---- 控制面板类别 ---- */
+        secSys:      'secSys',
+        secNet:      'secNet',
+        secHw:       'secHw',
+        secProg:     'secProg',
+        secUser:     'secUser',
+        secLook:     'secLook',
+        secTime:     'secTime',
+        secEase:     'secEase'
     });
 
-    /** icon(name) -> ASCII glyph */
+    /** icon(name) -> SVG 图标名（绘制用 Icon.draw） */
     function icon(name) {
         return ICONS[name] !== undefined ? ICONS[name] : ICONS.file;
+    }
+
+    /**
+     * drawIcon(dc, name, x, y, size, color) - 绘制图标的统一入口
+     *   全部界面绘制都应该走这里，而不是 DrawText 打 emoji。
+     */
+    function drawIcon(dc, name, x, y, size, color) {
+        var I = G.EznK.Ui && G.EznK.Ui.Icons;
+        if (!I) { return false; }
+        var key = ICONS[name] || name;
+        if (!I.has(key)) { key = 'file'; }
+        return I.draw(dc, key, x, y, size, color);
     }
 
     /** iconForExtension(ext) -> icon name */
@@ -439,6 +471,7 @@
     R.color = color;
     R.icons = icon;
     R.icon = icon;
+    R.drawIcon = drawIcon;
     R.iconForExtension = iconForExtension;
     R.cursor = cursor;
 

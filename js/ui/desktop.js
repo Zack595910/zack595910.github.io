@@ -344,7 +344,7 @@
                 id: ic.id,
                 name: ic.name || ic.text || ic.id,
                 text: ic.text || ic.name || ic.id,
-                icon: ic.icon || '📄',
+                icon: ic.icon || 'file',
                 desc: ic.desc || '',
                 type: 'system',
                 systemId: ic.systemId || ic.id,
@@ -384,6 +384,7 @@
                 text: ic.text || ic.name || ic.id,
                 type: ic.type || (ic.systemId ? 'system' : 'file'),
                 side: ic.side || null,
+                icon: ic.icon || 'file',
                 path: ic.path || null,
                 x: ic.x,
                 y: ic.y
@@ -510,15 +511,17 @@
                 GDI.FillRect(surface.dc, ic.x - 4, ic.y - 4, labelW + 8, boxH, 'rgba(255,255,255,0.12)');
             }
 
-            /* 图标 emoji：PTD 用 36px 字号、48px 容器，垂直居中 */
-            var glyphFont = RES.font('iconDesktop') || RES.font('iconLarge');
-            var glyphH = glyphFont.size;
-            var glyphY = ic.y + Math.max(0, Math.round((iconSize - glyphH) / 2)) + 2;
-            GDI.SelectObject(surface.dc, glyphFont);
-            GDI.SetTextColor(surface.dc, '#FFFFFF');
-            GDI.SetTextAlign(surface.dc, 'center');
-            GDI.DrawText(surface.dc, ic.icon, ic.x + labelW / 2, glyphY, labelW);
-            GDI.SetTextAlign(surface.dc, 'left');
+            /* 图标：SVG 矢量绘制，48px 容器内水平居中 */
+            var iconX = ic.x + Math.round((labelW - iconSize) / 2);
+            var drewIcon = false;
+            try {
+                drewIcon = RES.drawIcon(surface.dc, ic.icon, iconX, ic.y, iconSize);
+            } catch (_) { drewIcon = false; }
+            if (!drewIcon) {
+                /* 兜底：图标库缺失时画一个方块，绝不回退到 emoji */
+                GDI.DrawRect(surface.dc, iconX + 8, ic.y + 8,
+                    iconSize - 16, iconSize - 16, t.border, 2);
+            }
 
             /* 名称：PTD 是 12px、居中、最多两行 */
             GDI.SelectObject(surface.dc, RES.font('ui'));

@@ -188,7 +188,7 @@
             }
             if (it.icon) {
                 GDI.SetTextColor(surface.dc, it.disabled ? t.textDisabled : t.text);
-                GDI.DrawText(surface.dc, it.icon, ox + (it.checked ? 20 : 6), y + 5);
+                try { RES.drawIcon(surface.dc, it.icon, ox + (it.checked ? 20 : 6), y + 4, 14); } catch (_) {}
             }
             GDI.SetTextColor(surface.dc, it.disabled ? t.textDisabled : t.text);
             GDI.DrawTextTruncated(surface.dc, it.text, ox + PAD + 26, y + 5, w - 90);
