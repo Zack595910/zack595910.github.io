@@ -195,13 +195,13 @@
                 '.webm': 'camera',
 
                 'Applications': {
-                    'editor.exe': { FriendlyAppName: '代码编辑器', Icon: '📝' },
-                    'filemanager.exe': { FriendlyAppName: '文件管理器', Icon: '📁' },
-                    'control.exe': { FriendlyAppName: '控制面板', Icon: '⚙️' },
-                    'python.exe': { FriendlyAppName: 'Python 终端', Icon: '🐍' },
-                    'kd.exe': { FriendlyAppName: 'KD 应用运行时', Icon: '📦' },
-                    'rf.exe': { FriendlyAppName: 'rf 脚本运行时', Icon: '📜' },
-                    'syscontrol.exe': { FriendlyAppName: 'System Control', Icon: '⚡' }
+                    'editor.exe': { FriendlyAppName: '代码编辑器', Icon: 'editor' },
+                    'filemanager.exe': { FriendlyAppName: '文件管理器', Icon: 'folder' },
+                    'control.exe': { FriendlyAppName: '控制面板', Icon: 'settings' },
+                    'python.exe': { FriendlyAppName: 'Python 终端', Icon: 'python' },
+                    'kd.exe': { FriendlyAppName: 'KD 应用运行时', Icon: 'package' },
+                    'rf.exe': { FriendlyAppName: 'rf 脚本运行时', Icon: 'rf' },
+                    'syscontrol.exe': { FriendlyAppName: 'System Control', Icon: 'sys' }
                 },
 
                 'Mime': {
