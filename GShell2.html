@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GShell2 独立版</title>
+<style>
+* { box-sizing: border-box; }
+html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#080b12; color:#d7e0ec; font-family:Consolas,"Courier New",monospace; }
+#launcher { width:100%; height:100%; display:grid; place-items:center; text-align:center; }
+.launch-card { padding:28px; border:1px solid #29415b; background:#101a28; border-radius:12px; box-shadow:0 12px 48px #0008; }
+.launch-card h1 { margin:0 0 8px; color:#4ec9b0; font-size:24px; }
+.launch-card p { color:#9aabc0; font-size:13px; line-height:1.7; }
+button { border:1px solid #367c78; border-radius:6px; padding:10px 24px; color:#eafffb; background:#174d4a; font:inherit; cursor:pointer; }
+button:hover { background:#20645f; }
+#c2-screen { width:100%; height:100%; display:none; align-items:center; justify-content:center; background:#05080e; }
+#c2-canvas { display:block; width:min(100vw, 133.333vh); height:min(75vw, 100vh); max-width:100%; max-height:100%; aspect-ratio:4/3; image-rendering:pixelated; touch-action:none; cursor:crosshair; }
+.hint { position:fixed; bottom:8px; left:0; right:0; text-align:center; color:#62748a; font-size:11px; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="launcher">
+  <div class="launch-card">
+    <h1>GShell2</h1>
+    <p>JS-H86 图形桌面环境 · 独立运行版<br>GShell2 v5.1 · Shell / VFS / 系统工具</p>
+    <button id="start-button" type="button">启动 GShell2</button>
+  </div>
+</div>
+<div id="c2-screen">
+  <canvas id="c2-canvas" width="160" height="120" aria-label="GShell2 图形桌面"></canvas>
+</div>
+<div class="hint">点击 System 启动应用 · 标题栏左侧可最小化，底部任务栏恢复 · 拖动标题栏移动，右下角调整大小</div>
+<script>
+'use strict';
+
+// GShell2 所需的内存、显示、磁盘、CPU、汇编器及桌面代码均从 C3.html 抽离。
+const Memory = (() => {
+    const SIZE = 16777216;
+    const data = new Uint8Array(SIZE);
+    let readCount = 0, writeCount = 0;
+
+    function readByte(addr) {
+        if (addr < 0 || addr >= SIZE) throw new Error('内存越界读: 0x' + addr.toString(16));
+        readCount++; return data[addr];
+    }
+    function writeByte(addr, value) {
+        if (addr < 0 || addr >= SIZE) throw new Error('内存越界写: 0x' + addr.toString(16));
+        writeCount++; data[addr] = value & 0xFF;
+    }
+    function checkRange(addr, length) {
+        if (!Number.isInteger(addr) || !Number.isInteger(length) || addr < 0 || length < 0 || addr + length > SIZE)
+            throw new Error('内存越界: 0x' + Number(addr).toString(16));
+    }
+    function readWord(addr) {
+        checkRange(addr, 4);
+        return (data[addr] | (data[addr + 1] << 8) | (data[addr + 2] << 16) | (data[addr + 3] << 24)) >>> 0;
+    }
+    function writeWord(addr, value) {
+        checkRange(addr, 4); value >>>= 0;
+        data[addr] = value & 255; data[addr + 1] = (value >>> 8) & 255;
+        data[addr + 2] = (value >>> 16) & 255; data[addr + 3] = (value >>> 24) & 255;
+        writeCount += 4;
+    }
+    function readBlock(addr, length) { checkRange(addr, length); return data.slice(addr, addr + length); }
+    function writeBlock(addr, bytes) { checkRange(addr, bytes.length); data.set(bytes, addr); writeCount += bytes.length; }
+    function clear() { data.fill(0); readCount = 0; writeCount = 0; }
+    
+    return { SIZE, readByte, writeByte, readWord, writeWord, readBlock, writeBlock, clear };
+})();
+
+const Font = (() => {
+    const FONT_8X8 = new Uint8Array([
+        0,0,0,0,0,0,0,0, 0x18,0x18,0x18,0x18,0x18,0,0x18,0, 0x6C,0x6C,0x24,0,0,0,0,0,
+        0x6C,0x6C,0xFE,0x6C,0xFE,0x6C,0x6C,0, 0x18,0x7E,0xC0,0x7C,0x06,0xFC,0x18,0,
+        0xC6,0xC6,0x0C,0x18,0x30,0x66,0xC6,0, 0x38,0x6C,0x38,0x76,0xDC,0xCC,0x76,0,
+        0x18,0x18,0x30,0,0,0,0,0, 0x0C,0x18,0x30,0x30,0x30,0x18,0x0C,0, 0x30,0x18,0x0C,0x0C,0x0C,0x18,0x30,0,
+        0,0x66,0x3C,0xFF,0x3C,0x66,0,0, 0,0x18,0x18,0x7E,0x18,0x18,0,0,
+        0,0,0,0,0,0x18,0x18,0x30, 0,0,0,0x7E,0,0,0,0,
+        0,0,0,0,0,0x18,0x18,0, 0x06,0x0C,0x18,0x30,0x60,0xC0,0x80,0,
+        0x3C,0x66,0x6E,0x76,0x66,0x66,0x3C,0, 0x18,0x38,0x18,0x18,0x18,0x18,0x7E,0,
+        0x3C,0x66,0x06,0x0C,0x18,0x30,0x7E,0, 0x3C,0x66,0x06,0x1C,0x06,0x66,0x3C,0,
+        0x0C,0x1C,0x3C,0x6C,0x7E,0x0C,0x0C,0, 0x7E,0x60,0x7C,0x06,0x06,0x66,0x3C,0,
+        0x1C,0x30,0x60,0x7C,0x66,0x66,0x3C,0, 0x7E,0x06,0x0C,0x18,0x30,0x30,0x30,0,
+        0x3C,0x66,0x66,0x3C,0x66,0x66,0x3C,0, 0x3C,0x66,0x66,0x3E,0x06,0x0C,0x38,0,
+        0,0x18,0x18,0,0,0x18,0x18,0, 0,0x18,0x18,0,0,0x18,0x18,0x30,
+        0x0C,0x18,0x30,0x60,0x30,0x18,0x0C,0, 0,0,0x7E,0,0x7E,0,0,0,
+        0x30,0x18,0x0C,0x06,0x0C,0x18,0x30,0, 0x3C,0x66,0x06,0x0C,0x18,0,0x18,0,
+        0x3C,0x66,0x6E,0x6E,0x60,0x66,0x3C,0, 0x18,0x3C,0x66,0x66,0x7E,0x66,0x66,0,
+        0x7C,0x66,0x66,0x7C,0x66,0x66,0x7C,0, 0x3C,0x66,0x60,0x60,0x60,0x66,0x3C,0,
+        0x78,0x6C,0x66,0x66,0x66,0x6C,0x78,0, 0x7E,0x60,0x60,0x7C,0x60,0x60,0x7E,0,
+        0x7E,0x60,0x60,0x7C,0x60,0x60,0x60,0, 0x3C,0x66,0x60,0x6E,0x66,0x66,0x3C,0,
+        0x66,0x66,0x66,0x7E,0x66,0x66,0x66,0, 0x3C,0x18,0x18,0x18,0x18,0x18,0x3C,0,
+        0x1E,0x0C,0x0C,0x0C,0x0C,0x6C,0x38,0, 0x66,0x6C,0x78,0x70,0x78,0x6C,0x66,0,
+        0x60,0x60,0x60,0x60,0x60,0x60,0x7E,0, 0xC6,0xEE,0xFE,0xD6,0xC6,0xC6,0xC6,0,
+        0x66,0x76,0x7E,0x7E,0x6E,0x66,0x66,0, 0x3C,0x66,0x66,0x66,0x66,0x66,0x3C,0,
+        0x7C,0x66,0x66,0x7C,0x60,0x60,0x60,0, 0x3C,0x66,0x66,0x66,0x66,0x6E,0x3C,0x06,
+        0x7C,0x66,0x66,0x7C,0x78,0x6C,0x66,0, 0x3C,0x66,0x60,0x3C,0x06,0x66,0x3C,0,
+        0x7E,0x18,0x18,0x18,0x18,0x18,0x18,0, 0x66,0x66,0x66,0x66,0x66,0x66,0x3C,0,
+        0x66,0x66,0x66,0x66,0x66,0x3C,0x18,0, 0xC6,0xC6,0xC6,0xD6,0xFE,0xEE,0xC6,0,
+        0x66,0x66,0x3C,0x18,0x3C,0x66,0x66,0, 0x66,0x66,0x66,0x3C,0x18,0x18,0x18,0,
+        0x7E,0x06,0x0C,0x18,0x30,0x60,0x7E,0, 0x3C,0x30,0x30,0x30,0x30,0x30,0x3C,0,
+        0xC0,0x60,0x30,0x18,0x0C,0x06,0x02,0, 0x3C,0x0C,0x0C,0x0C,0x0C,0x0C,0x3C,0,
+        0x18,0x3C,0x66,0,0,0,0,0, 0,0,0,0,0,0,0,0xFF,
+        0x30,0x18,0x0C,0,0,0,0,0, 0,0,0x3C,0x06,0x3E,0x66,0x3E,0,
+        0x60,0x60,0x7C,0x66,0x66,0x66,0x7C,0, 0,0,0x3C,0x66,0x60,0x66,0x3C,0,
+        0x06,0x06,0x3E,0x66,0x66,0x66,0x3E,0, 0,0,0x3C,0x66,0x7E,0x60,0x3C,0,
+        0x1C,0x30,0x30,0x7C,0x30,0x30,0x30,0, 0,0,0x3E,0x66,0x66,0x3E,0x06,0x3C,
+        0x60,0x60,0x7C,0x66,0x66,0x66,0x66,0, 0x18,0,0x38,0x18,0x18,0x18,0x3C,0,
+        0x0C,0,0x1C,0x0C,0x0C,0x0C,0x6C,0x38, 0x60,0x60,0x66,0x6C,0x78,0x6C,0x66,0,
+        0x38,0x18,0x18,0x18,0x18,0x18,0x3C,0, 0,0,0xEC,0xFE,0xD6,0xC6,0xC6,0,
+        0,0,0x7C,0x66,0x66,0x66,0x66,0, 0,0,0x3C,0x66,0x66,0x66,0x3C,0,
+        0,0,0x7C,0x66,0x66,0x7C,0x60,0x60, 0,0,0x3E,0x66,0x66,0x3E,0x06,0x06,
+        0,0,0x7C,0x66,0x60,0x60,0x60,0, 0,0,0x3E,0x60,0x3C,0x06,0x7C,0,
+        0x30,0x30,0x7C,0x30,0x30,0x36,0x1C,0, 0,0,0x66,0x66,0x66,0x66,0x3E,0,
+        0,0,0x66,0x66,0x66,0x3C,0x18,0, 0,0,0xC6,0xC6,0xD6,0xFE,0x6C,0,
+        0,0,0x66,0x3C,0x18,0x3C,0x66,0, 0,0,0x66,0x66,0x66,0x3E,0x06,0x3C,
+        0,0,0x7E,0x0C,0x18,0x30,0x7E,0, 0x0E,0x18,0x18,0x70,0x18,0x18,0x0E,0,
+        0x18,0x18,0x18,0x18,0x18,0x18,0x18,0, 0x70,0x18,0x18,0x0E,0x18,0x18,0x70,0,
+        0x76,0xDC,0,0,0,0,0,0
+    ]);
+    function getByte(code, row) {
+        const idx = (code - 0x20) & 0xFF;
+        if (idx < 0 || idx >= 96 || row < 0 || row >= 8) return 0;
+        return FONT_8X8[idx * 8 + row];
+    }
+    return { getByte };
+})();
+
+const Display = (() => {
+    const GFX_W = 160, GFX_H = 120, GFX_VRAM_BASE = 0x00800000;
+    const PALETTE = [
+        '#000000', '#0000AA', '#00AA00', '#00AAAA', '#AA0000', '#AA00AA', '#AA5500', '#AAAAAA',
+        '#555555', '#5555FF', '#55FF55', '#55FFFF', '#FF5555', '#FF55FF', '#FFFF55', '#FFFFFF'
+    ];
+    let canvas = null, ctx = null;
+    function initCanvas(canvasEl) {
+        canvas = canvasEl; ctx = canvas.getContext('2d');
+        canvas.width = GFX_W; canvas.height = GFX_H;
+        ctx.imageSmoothingEnabled = false;
+        return true;
+    }
+    function clearGfx(color) { for (let i = 0; i < GFX_W * GFX_H; i++) Memory.writeByte(GFX_VRAM_BASE + i, color & 0x0F); }
+    function putPixel(x, y, color) { if (x < 0 || x >= GFX_W || y < 0 || y >= GFX_H) return; Memory.writeByte(GFX_VRAM_BASE + y * GFX_W + x, color & 0x0F); }
+    function getPixel(x, y) { if (x < 0 || x >= GFX_W || y < 0 || y >= GFX_H) return 0; return Memory.readByte(GFX_VRAM_BASE + y * GFX_W + x) & 0x0F; }
+    function drawHLine(x1, x2, y, color) { if (x1 > x2) { const t = x1; x1 = x2; x2 = t; } if (y < 0 || y >= GFX_H) return; x1 = Math.max(0, x1); x2 = Math.min(GFX_W - 1, x2); for (let x = x1; x <= x2; x++) putPixel(x, y, color); }
+    function drawVLine(x, y1, y2, color) { if (y1 > y2) { const t = y1; y1 = y2; y2 = t; } if (x < 0 || x >= GFX_W) return; y1 = Math.max(0, y1); y2 = Math.min(GFX_H - 1, y2); for (let y = y1; y <= y2; y++) putPixel(x, y, color); }
+    function fillRect(x, y, w, h, color) { for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) putPixel(x + dx, y + dy, color); }
+    function drawCharGfx(x, y, code, color) { if (code < 0x20 || code > 0x7F) code = 0x20; for (let row = 0; row < 8; row++) { const byte = Font.getByte(code, row); for (let col = 0; col < 8; col++) if (byte & (0x80 >> col)) putPixel(x + col, y + row, color); } }
+    function render() {
+        if (!ctx) return;
+        const imgData = ctx.createImageData(GFX_W, GFX_H);
+        for (let i = 0; i < GFX_W * GFX_H; i++) {
+            const colorIdx = Memory.readByte(GFX_VRAM_BASE + i) & 0x0F;
+            const hex = PALETTE[colorIdx];
+            const r = parseInt(hex.substring(1, 3), 16), g = parseInt(hex.substring(3, 5), 16), b = parseInt(hex.substring(5, 7), 16);
+            imgData.data[i * 4] = r; imgData.data[i * 4 + 1] = g; imgData.data[i * 4 + 2] = b; imgData.data[i * 4 + 3] = 255;
+        }
+        ctx.putImageData(imgData, 0, 0);
+    }
+    return { GFX_W, GFX_H, initCanvas, clearGfx, putPixel, getPixel, drawHLine, drawVLine, fillRect, drawCharGfx, render };
+})();
+
+const Disk = (() => {
+    const SECTOR_SIZE = 512, SECTOR_COUNT = 2048, DISK_SIZE = SECTOR_SIZE * SECTOR_COUNT;
+    const image = new Uint8Array(DISK_SIZE);
+    let status = 'IDLE', sectorReg = 0, addrReg = 0;
+    function readSector(sector, memAddr) { if (sector < 0 || sector >= SECTOR_COUNT) throw new Error('非法扇区'); status = 'BUSY'; const offset = sector * SECTOR_SIZE; for (let i = 0; i < SECTOR_SIZE; i++) Memory.writeByte(memAddr + i, image[offset + i]); status = 'DONE'; }
+    function encodeImage(bytes) { let binary = ''; const chunk = 0x8000; for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk)); return btoa(binary); }
+    function writeSector(sector, memAddr) {
+        if (!Number.isInteger(sector) || sector < 0 || sector >= SECTOR_COUNT) throw new Error('非法扇区');
+        status = 'BUSY'; const offset = sector * SECTOR_SIZE;
+        try { const block = Memory.readBlock(memAddr, SECTOR_SIZE); image.set(block, offset); status = 'DONE';
+            setTimeout(() => { try { localStorage.setItem('c3_disk_image', encodeImage(image)); } catch(e) { status = 'ERROR'; } }, 10);
+        } catch (e) { status = 'ERROR'; throw e; }
+    }
+    try { const saved = localStorage.getItem('c3_disk_image'); if (saved) { const str = atob(saved); if (str.length === DISK_SIZE) for (let i = 0; i < str.length; i++) image[i] = str.charCodeAt(i); } } catch(e) {}
+    return { readSector, writeSector, getImage: () => image, clear: () => image.fill(0) };
+})();
+
+const CPU = (() => {
+    const regs = new Uint32Array(8);
+    let PC = 0, SP = 0x00FFFFFF, FLAGS = 0;
+    const F_Z = 0x01, F_C = 0x02, F_N = 0x04, F_V = 0x08, F_I = 0x10;
+    const TOP = 0x00FFFFFF, BOTTOM = 0x00010000;
+    let state = 'IDLE', error = null, count = 0;
+    function sf(m, on) { if(on) FLAGS|=m; else FLAGS&=~m; FLAGS&=0xFFFFFFFF; } function tf(m) { return (FLAGS&m)!==0; } function uZN(r) { sf(F_Z, r===0); sf(F_N, (r&0x80000000)!==0); }
+    function push(v) { if(SP-4<BOTTOM) throw new Error('溢出'); SP-=4; Memory.writeWord(SP,v); } function pop() { if(SP>=TOP) throw new Error('空栈'); const v=Memory.readWord(SP); SP+=4; return v; }
+    
+    function step() {
+        if (state === 'HALTED' || state === 'ERROR') return { ok: true, halted: true };
+        try {
+            const b = new Uint8Array(8); for(let i=0;i<8;i++) b[i]=Memory.readByte((PC+i)&0xFFFFFF);
+            const op=b[0], dst=b[1]&7, src=b[2]&7; const imm32=(b[4]|(b[5]<<8)|(b[6]<<16)|(b[7]<<24))>>>0; let adv=8;
+            switch(op) {
+                case 0x00: break; case 0x01: state='HALTED'; break; case 0x10: regs[dst]=regs[src]; uZN(regs[dst]); break; case 0x11: regs[dst]=imm32; uZN(regs[dst]); break;
+                case 0x12: regs[dst]=Memory.readWord(regs[src]); break; case 0x13: Memory.writeWord(regs[dst], regs[src]); break; case 0x14: regs[dst]=Memory.readWord(imm32); break;
+                case 0x15: Memory.writeWord(imm32, regs[dst]); break; case 0x16: regs[dst]=Memory.readByte(regs[src])>>>0; break; case 0x17: Memory.writeByte(regs[dst], regs[src]&0xFF); break;
+                case 0x18: regs[dst]=(Memory.readByte(regs[src])|(Memory.readByte(regs[src]+1)<<8))>>>0; break; case 0x19: Memory.writeByte(regs[dst],regs[src]&0xFF); Memory.writeByte(regs[dst]+1,(regs[src]>>8)&0xFF); break;
+                case 0x20: { const r=regs[dst]+regs[src]; sf(F_C,r>0xFFFFFFFF); regs[dst]=r>>>0; uZN(regs[dst]); break; } case 0x21: { const r=regs[dst]-regs[src]; sf(F_C,regs[dst]<regs[src]); regs[dst]=r>>>0; uZN(regs[dst]); break; }
+                case 0x22: regs[dst]=Number(BigInt(regs[dst])*BigInt(regs[src])&0xFFFFFFFFn)>>>0; uZN(regs[dst]); break; case 0x23: regs[dst]=Number((BigInt(regs[dst])*BigInt(regs[src])>>32n)&0xFFFFFFFFn)>>>0; uZN(regs[dst]); break;
+                case 0x24: { const t=regs[dst]; regs[dst]=regs[src]; regs[src]=t; break; } case 0x25: regs[dst]=(0-regs[dst])>>>0; uZN(regs[dst]); break; case 0x26: { if(!regs[src]) throw new Error('除零'); regs[dst]=Math.floor(regs[dst]/regs[src]); regs[7]=regs[dst]%regs[src]; uZN(regs[dst]); break; }
+                case 0x30: regs[dst]&=regs[src]; uZN(regs[dst]); break; case 0x31: regs[dst]|=regs[src]; uZN(regs[dst]); break; case 0x32: regs[dst]^=regs[src]; uZN(regs[dst]); break; case 0x33: regs[dst]=~regs[dst]; uZN(regs[dst]); break;
+                case 0x34: { const sh=regs[src]&31; regs[dst]<<=sh; uZN(regs[dst]); break; } case 0x35: { const sh=regs[src]&31; regs[dst]>>>=sh; uZN(regs[dst]); break; }
+                case 0x40: { const r=(regs[dst]-regs[src])>>>0; uZN(r); sf(F_C,regs[dst]<regs[src]); break; }
+                case 0x50: PC=imm32; adv=0; break; case 0x51: if(tf(F_Z)) { PC=imm32; adv=0; } break; case 0x52: if(!tf(F_Z)) { PC=imm32; adv=0; } break; case 0x53: if(tf(F_C)) { PC=imm32; adv=0; } break; case 0x54: if(!tf(F_C)) { PC=imm32; adv=0; } break; case 0x55: if(tf(F_N)) { PC=imm32; adv=0; } break; case 0x56: if(tf(F_V)) { PC=imm32; adv=0; } break; case 0x57: if(!tf(F_V)) { PC=imm32; adv=0; } break;
+                case 0x60: push((PC+8)>>>0); PC=imm32; adv=0; break; case 0x61: PC=pop(); adv=0; break; case 0x62: push(regs[dst]); break; case 0x63: regs[dst]=pop(); break;
+                case 0x70: regs[dst]=IOBus.inPort(regs[src]); break; case 0x71: IOBus.outPort(regs[dst]&0xFF, regs[src]); break;
+                case 0x72: { const vec = imm32 & 0xFF; const isr = IVT.getVector(vec); if (isr !== 0) { push((PC+8)>>>0); push(FLAGS); sf(F_I, false); PC = isr; adv = 0; } else { BIOS.handle(vec, { getReg:i=>regs[i], setReg:(i,v)=>regs[i]=v>>>0, setState:s=>state=s }); } break; }
+                case 0x73: FLAGS=pop(); PC=pop(); adv=0; break; case 0x74: sf(F_I, true); break; case 0x75: sf(F_I, false); break;
+                default: throw new Error('未知指令 0x' + op.toString(16));
+            }
+            if(adv) PC=(PC+8)>>>0; count++; Tmr.tick(); return { ok:true, halted:state==='HALTED' };
+        } catch(e) { state='ERROR'; error=e.message; return { ok:false, error:e.message }; }
+    }
+    function run(max) { const lim = max || 1000000; state = 'RUNNING'; let n = 0; while(state==='RUNNING' && n<lim) { const r = step(); if(!r.ok) return { executed:n, halted:false, error:r.error }; n++; if(state==='HALTED') break; } return { executed:n, halted:state==='HALTED', limitReached:n>=lim }; }
+    return {
+        getReg: i=>regs[i], setReg: (i,v)=>regs[i]=v>>>0, getPC: ()=>PC, setPC: v=>PC=v>>>0, getSP: ()=>SP, getFLAGS: ()=>FLAGS, setFLAGS: v=>FLAGS=v,
+        getState: ()=>state, setState: s=>state=s, setFlag: sf, testFlag: tf, reset: ()=>{ regs.fill(0); PC=0; SP=TOP; FLAGS=0; state='IDLE'; }, step, run,
+        snapshot: ()=>({ R0:regs[0], R1:regs[1], R2:regs[2], R3:regs[3], R4:regs[4], R5:regs[5], R6:regs[6], R7:regs[7], PC, SP, FLAGS, state, count })
+    };
+})();
+
+const Kbd = (() => { const buf = []; let irq = false, pending = false; return { push: c => { if(buf.length<256) buf.push(c); if(irq) pending=true; }, pop: () => buf.length ? buf.shift() : null, has: () => buf.length > 0, setIRQ: on => { irq = on; if(!irq) pending=false; }, hasPending: () => pending, clearPending: () => pending = false }; })();
+const Tmr = (() => { let count = 0, interval = 0, irq = false, pending = false; return { tick: () => { count++; if(irq && interval>0 && count%interval===0) pending=true; }, setInterval: n => { interval = n; }, setIRQ: on => { irq = on; if(!irq) pending=false; }, hasPending: () => pending, clearPending: () => pending = false }; })();
+const IOBus = { inPort(p) { if (p === 0x00) { const c = Kbd.pop(); return c ? c.charCodeAt(0) : 0; } if (p === 0x01) return Kbd.has() ? 1 : 0; if (p === 0x40) return (Kbd.hasPending()?1:0) | (Tmr.hasPending()?2:0); return 0; }, outPort(p, v) { if (p === 0x40) { Kbd.setIRQ((v&1)!==0); Tmr.setIRQ((v&2)!==0); } if (p === 0x41) Tmr.setInterval(v); } };
+
+const IVT = { setVector(n, addr) { n = n & 0xFF; Memory.writeWord(n * 4, addr >>> 0); }, getVector(n) { n = n & 0xFF; return Memory.readWord(n * 4); } };
+const BIOS = { handle(vec, api) { if (vec === 0x00) { api.setState('HALTED'); return; } if (vec === 0x10) { const ch = String.fromCharCode(api.getReg(0) & 0xFF); if (typeof Terminal !== 'undefined') Terminal.printLine('[CPU] ' + ch, 'line-success'); return; } if (vec === 0x16) { const c = Kbd.pop(); api.setReg(0, c ? c.charCodeAt(0) : 0); return; } if (vec === 0x20) { if((api.getReg(0)&0xFF) === 0) api.setState('HALTED'); return; } } };
+
+function assemble(src, base=0x0100) {
+    const lines = src.split(/[\n;]/); const labels = {}; const errors = []; let pc = base;
+    for (const l of lines) { const m = l.match(/^\s*(\w+):/); if(m) labels[m[1]] = pc; if(l.replace(/^\s*\w+:\s*/, '').trim()) pc += 8; }
+    const out = [];
+    const emit = (op, dst, src2, imm) => { out.push(op&0xFF, dst&0xFF, src2&0xFF, 0); const v = (imm||0)>>>0; out.push(v&0xFF, (v>>>8)&0xFF, (v>>>16)&0xFF, (v>>>24)&0xFF); };
+    const OPS = { 'NOP':0x00,'HLT':0x01,'MOV_RR':0x10,'MOV_RI':0x11,'MOV_RM':0x12,'MOV_MR':0x13,'MOV_RI_MEM':0x14,'MOV_MEM_RI':0x15,'MOVB_RM':0x16,'MOVB_MR':0x17,'MOVW_RM':0x18,'MOVW_MR':0x19,'ADD':0x20,'SUB':0x21,'MUL':0x22,'MUL_HI':0x23,'SWAP':0x24,'NEG':0x25,'DIV':0x26,'AND':0x30,'OR':0x31,'XOR':0x32,'NOT':0x33,'SHL':0x34,'SHR':0x35,'CMP':0x40,'JMP':0x50,'JZ':0x51,'JNZ':0x52,'JC':0x53,'JNC':0x54,'JN':0x55,'JO':0x56,'JNO':0x57,'CALL':0x60,'RET':0x61,'PUSH':0x62,'POP':0x63,'IN':0x70,'OUT':0x71,'INT':0x72,'IRET':0x73,'STI':0x74,'CLI':0x75 };
+    for (const l of lines) {
+        const c = l.replace(/^\s*\w+:\s*/, '').trim(); if(!c) continue;
+        const p = c.split(/\s+/); const mn = p[0].toUpperCase(); const args = c.slice(p[0].length).trim().split(',').map(s=>s.trim());
+        const op = OPS[mn]; if(op===undefined) { errors.push(c + ' 未知'); continue; }
+        const r = s => { const m = s.match(/^R(\d+)$/i); return m ? parseInt(m[1]) : -1; };
+        const im = s => { if(s.startsWith('0x')) return parseInt(s.substring(2),16); if(labels[s]!==undefined) return labels[s]; return parseInt(s)||0; };
+        try {
+            if(['NOP','HLT','RET','IRET','STI','CLI'].includes(mn)) emit(op,0,0,0);
+            else if(['MOV_RI','MOV_RI_MEM','MOV_MEM_RI'].includes(mn)) emit(op, r(args[0]), 0, im(args[1]));
+            else if(['MOV_RR','ADD','SUB','MUL','MUL_HI','SWAP','DIV','AND','OR','XOR','SHL','SHR','CMP','MOV_RM','MOV_MR','MOVB_RM','MOVB_MR','MOVW_RM','MOVW_MR'].includes(mn)) emit(op, r(args[0]), r(args[1]), 0);
+            else if(['NEG','NOT','PUSH','POP'].includes(mn)) emit(op, r(args[0]), 0, 0);
+            else if(['JMP','JZ','JNZ','JC','JNC','JN','JO','JNO','CALL','INT'].includes(mn)) emit(op, 0, 0, im(args[0]));
+            else if(mn==='IN') emit(op, r(args[0]), im(args[1]), 0);
+            else if(mn==='OUT') emit(op, im(args[0]), r(args[1]), 0);
+        } catch(e) { errors.push(c + ' 参数错'); }
+    }
+    return { ok: errors.length===0, bytes: new Uint8Array(out), errors };
+}
+
+// ═══════════════════════════════════════════════════════════
+//  GShell2 (直接从 C2 原版复制，所有细节原封不动)
+// ═══════════════════════════════════════════════════════════
+const GShell2 = (() => {
+
+    const W = 160, H = 120, MENUBAR_H = 10;
+    const C_BLACK=0,C_BLUE=1,C_GREEN=2,C_CYAN=3,C_RED=4,C_MAGENTA=5,C_BROWN=6,C_GRAY=7;
+    const C_DGRAY=8,C_LBLUE=9,C_LGREEN=10,C_LCYAN=11,C_LRED=12,C_LMAG=13,C_YELLOW=14,C_WHITE=15;
+
+    const MENU_ITEMS = [
+        'New Notepad', 'Calculator', 'Paint', 'Terminal',
+        'Files', 'Editor',
+        '---',
+        'Task Manager', 'Settings', 'Device Monitor', 'Close All', 'About', 'Exit'
+    ];
+
+    let windows = [];
+    let nextWinId = 1;
+    let activeWinId = 0;
+    let draggingWinId = 0, dragOffsetX = 0, dragOffsetY = 0;
+    let resizingWinId = 0, resizeStartX = 0, resizeStartY = 0, resizeStartW = 0, resizeStartH = 0;
+    let appClipboard = null;
+    let menuOpen = false, menuSelection = -1;
+    let pressedItem = null;
+    let cursorBlink = 0, cursorVisible = true;
+    let running = false, timerId = null;
+
+    const Mouse = { x: 80, y: 60, btn: 0 };
+
+    // Virtual file system: hierarchical paths, persisted independently of the raw disk image.
+    const VFS_KEY = 'gsh2_vfs_v2';
+    const VFS_LEGACY_KEY = 'gsh2_vfs_v1';
+    const TRASH_KEY = 'gsh2_trash_v1';
+    let trash = [];
+    const shellEnv = Object.create(null);
+    let desktopTheme = 'blue';
+    try { const savedTheme=localStorage.getItem('gsh2_theme'); if(['blue','green','black'].includes(savedTheme)) desktopTheme=savedTheme; } catch(e) {}
+    const FS_MAX_FILES = 512;
+    const VFS_MAX_BYTES = 2 * 1024 * 1024;
+    let vfs = { version: 1, cwd: '/', nodes: { '/': { type: 'dir', mtime: Date.now() } } };
+    function normPath(path, base) {
+        const raw = String(path || '.').replace(/\\/g, '/');
+        const parts = (raw.startsWith('/') ? raw : ((base || '/') + '/' + raw)).split('/');
+        const out = [];
+        for (const part of parts) { if (!part || part === '.') continue; if (part === '..') out.pop(); else out.push(part); }
+        return '/' + out.join('/');
+    }
+    function parentPath(path) { const p = normPath(path); const i = p.lastIndexOf('/'); return i <= 0 ? '/' : p.slice(0, i); }
+    function baseName(path) { const p = normPath(path); return p === '/' ? '/' : p.slice(p.lastIndexOf('/') + 1); }
+    function persistVFS() {
+        try { const snapshot = JSON.stringify(vfs); localStorage.setItem(VFS_KEY, snapshot); return true; }
+        catch (e) { return false; }
+    }
+    function utf8Size(value) { return new TextEncoder().encode(String(value)).length; }
+    function nodeCount() { return Object.keys(vfs.nodes).length; }
+    function usedBytes() { return Object.entries(vfs.nodes).reduce((n, [k,v]) => n + (v.type === 'file' ? utf8Size(v.content || '') : 0), 0); }
+    function validVFS(data) {
+        if (!data || !data.nodes || !data.nodes['/'] || data.nodes['/'].type !== 'dir') return false;
+        const keys = Object.keys(data.nodes); if (keys.length > FS_MAX_FILES + 1024) return false;
+        let files = 0, bytes = 0;
+        for (const k of keys) {
+            if (k !== '/' && (!k.startsWith('/') || k.includes('\0') || normPath(k, '/') !== k)) return false;
+            const n=data.nodes[k]; if (!n || !['dir','file'].includes(n.type)) return false;
+            if (n.type==='file') { if (typeof n.content!=='string') return false; files++; bytes += utf8Size(n.content); }
+            if (k!=='/' && (!data.nodes[parentPath(k)] || data.nodes[parentPath(k)].type!=='dir')) return false;
+        }
+        return files <= FS_MAX_FILES && bytes <= VFS_MAX_BYTES;
+    }
+    function initVFS() {
+        try { const t=JSON.parse(localStorage.getItem(TRASH_KEY)||'[]'); if(Array.isArray(t)) trash=t; } catch(e) {}
+        try {
+            const saved = localStorage.getItem(VFS_KEY) || localStorage.getItem(VFS_LEGACY_KEY);
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                if (validVFS(parsed)) { vfs = parsed; vfs.version = 2; if (!vfs.nodes[vfs.cwd] || vfs.nodes[vfs.cwd].type !== 'dir') vfs.cwd = '/'; return; }
+            }
+        } catch (e) {}
+        // One-time migration from the original eight-sector flat file table.
+        for (let i = 0; i < 8; i++) {
+            try {
+                Disk.readSector(i + 1, 0x4000);
+                const b = Memory.readBlock(0x4000, 512); let name = '';
+                for (let j = 0; j < 32 && b[j]; j++) name += String.fromCharCode(b[j]);
+                if (!name) continue;
+                let content = ''; for (let j = 32; j < 512 && b[j]; j++) content += String.fromCharCode(b[j]);
+                const path = normPath(name, '/'); vfs.nodes[path] = { type: 'file', content, mtime: Date.now() };
+            } catch (e) {}
+        }
+        persistVFS();
+    }
+    initVFS();
+    function vfsStat(path, cwd) { return vfs.nodes[normPath(path, cwd || vfs.cwd)] || null; }
+    function vfsMkdir(path, cwd) {
+        const p = normPath(path, cwd || vfs.cwd); if (p === '/' || vfs.nodes[p] || nodeCount() >= FS_MAX_FILES + 1024) return false;
+        const parent = vfs.nodes[parentPath(p)]; if (!parent || parent.type !== 'dir') return false;
+        vfs.nodes[p] = { type: 'dir', mtime: Date.now() }; if (!persistVFS()) { delete vfs.nodes[p]; return false; } return true;
+    }
+    function vfsWrite(path, content, append, cwd) {
+        const p = normPath(path, cwd || vfs.cwd); if (p === '/') return false;
+        const parent = vfs.nodes[parentPath(p)]; if (!parent || parent.type !== 'dir') return false;
+        const old = vfs.nodes[p]; if (old && old.type !== 'file') return false;
+        if (!old && (Object.values(vfs.nodes).filter(n => n.type === 'file').length >= FS_MAX_FILES || nodeCount() >= FS_MAX_FILES + 1024)) return false;
+        const nextContent = (append && old ? old.content : '') + String(content);
+        const used = Object.entries(vfs.nodes).reduce((sum, entry) => sum + (entry[0] === p || entry[1].type !== 'file' ? 0 : utf8Size(entry[1].content || '')), 0);
+        if (used + utf8Size(nextContent) > VFS_MAX_BYTES) return false;
+        const previous = vfs.nodes[p]; vfs.nodes[p] = { type: 'file', content: nextContent, mtime: Date.now() };
+        if (!persistVFS()) { if (previous) vfs.nodes[p]=previous; else delete vfs.nodes[p]; return false; }
+        return true;
+    }
+    function vfsRemove(path, recursive, cwd) {
+        const p = normPath(path, cwd || vfs.cwd); if (p === '/') return false;
+        const node = vfs.nodes[p]; if (!node) return false;
+        const children = Object.keys(vfs.nodes).filter(k => k !== p && k.startsWith(p + '/'));
+        if (node.type === 'dir' && children.length && !recursive) return false;
+        const snapshot = Object.assign({}, vfs.nodes); for (const k of children) delete vfs.nodes[k]; delete vfs.nodes[p]; if (!persistVFS()) { vfs.nodes=snapshot; return false; } return true;
+    }
+    function vfsList(path, cwd) {
+        const p = normPath(path || '.', cwd || vfs.cwd), node = vfs.nodes[p];
+        if (!node) return null; if (node.type === 'file') return [{ name: baseName(p), path: p, type: 'file', content: node.content }];
+        return Object.keys(vfs.nodes).filter(k => k !== p && parentPath(k) === p).sort().map(k => ({ name: baseName(k), path: k, type: vfs.nodes[k].type, content: vfs.nodes[k].content || '' }));
+    }
+    function fsListFiles() {
+        return vfsList('/') .filter(f => f.type === 'file').map((f, i) => ({ name: f.name, content: f.content, idx: i, path: f.path }));
+    }
+    function fsReadFile(idx) { const f = fsListFiles()[idx]; return f || null; }
+    function fsWriteFile(idx, name, content) {
+        const files = fsListFiles(); const existing = files[idx];
+        const path = existing ? existing.path : normPath(name, '/');
+        if (!existing && vfs.nodes[path]) return false;
+        return vfsWrite(path, content, false, '/');
+    }
+    function fsDeleteFile(idx) { const f = fsReadFile(idx); return !!(f && vfsRemove(f.path, false, '/')); }
+
+    function px(x, y, c) { Display.putPixel(x|0, y|0, c); }
+    function fill(x, y, w, h, c) { Display.fillRect(x|0, y|0, w|0, h|0, c); }
+    function hline(x1, x2, y, c) { Display.drawHLine(x1|0, x2|0, y|0, c); }
+    function vline(x, y1, y2, c) { Display.drawVLine(x|0, y1|0, y2|0, c); }
+    function text(x, y, s, c) {
+        let cx = x;
+        for (let i = 0; i < s.length; i++) {
+            if (cx + 8 > W) break;
+            Display.drawCharGfx(cx, y, s.charCodeAt(i), c);
+            cx += 8;
+        }
+    }
+
+    function makeWin(opts) {
+        return Object.assign({
+            id: nextWinId++, x: 10, y: 15, w: 100, h: 70,
+            title: 'Window', visible: true, minimized: false, type: 'lines',
+            lines: [], buffer: '',
+            calcDisplay: '0', calcOp: null, calcAcc: 0,
+            paintBuf: null, paintColor: C_RED,
+            termLines: ['JS-H86 GShell Terminal', 'Type help to list commands.', ''], termInput: '', termHistory: [], termHistoryIndex: 0, termCwd: '/',
+            fsFiles: null, fsSelected: -1, fsCwd: '/',
+            editorText: '', editorErrors: [], editorStatus: '', fsPath: null,
+            buttons: null, hoverBtn: -1
+        }, opts);
+    }
+    function createWin(opts) {
+        if (windows.length >= 4) return null;
+        const w = makeWin(opts);
+        if (w.type === 'paint') { const cw = w.w - 4, ch = w.h - 22; w.paintBuf = new Uint8Array(cw * ch); }
+        if (w.type === 'files') w.fsFiles = vfsList('/');
+        if (w.type === 'editor' && !w.editorText) w.editorText = '; C3 Assembly\nMOV_RI R0, 5\nMOV_RI R1, 3\nADD R0, R1\nHLT\n';
+        windows.push(w); activeWinId = w.id; return w;
+    }
+    function findWin(id) { for (const w of windows) if (w.id === id) return w; return null; }
+    function closeWin(id) { const idx = windows.findIndex(w => w.id === id); if (idx >= 0) { windows.splice(idx, 1); if (activeWinId === id) activeWinId = windows.length > 0 ? windows[windows.length-1].id : 0; } }
+    function bringToFront(id) { const idx = windows.findIndex(w => w.id === id); if (idx >= 0) { const [w] = windows.splice(idx, 1); windows.push(w); activeWinId = id; } }
+    
+    function hitTest(mx, my) {
+        if (my < MENUBAR_H) return { id: 0, region: 'menu' };
+        for (let i = windows.length - 1; i >= 0; i--) {
+            const w = windows[i];
+            if (!w.visible || w.minimized) continue;
+            if (mx >= w.x && mx < w.x + w.w && my >= w.y && my < w.y + w.h) {
+                const cbx = w.x + w.w - 8, cby = w.y + 2;
+                if (mx >= cbx && mx < cbx + 6 && my >= cby && my < cby + 6) return { id: w.id, region: 'close' };
+                if (mx >= w.x+2 && mx < w.x+8 && my >= w.y+2 && my < w.y+8) return { id:w.id, region:'minimize' };
+                if (mx >= w.x+w.w-5 && my >= w.y+w.h-5) return { id:w.id, region:'resize' };
+                if (my < w.y + 10) return { id: w.id, region: 'title' };
+                return { id: w.id, region: 'body' };
+            }
+        }
+        return { id: 0, region: 'none' };
+    }
+
+    function drawDesktop() { const bg=desktopTheme==='green'?C_GREEN:desktopTheme==='black'?C_BLACK:C_BLUE; fill(0, 0, W, H, bg); for (let i = 0; i < W; i += 16) px(i, H - 1, C_DGRAY); }
+    function drawMenuBar() {
+        fill(0, 0, W, MENUBAR_H, C_BLACK);
+        text(2, 1, 'C3 GShell', C_YELLOW);
+        const sysX = 58; text(sysX, 1, 'System', C_WHITE);
+        if (menuOpen) { fill(sysX - 2, 0, 6 * 8 + 4, MENUBAR_H, C_LBLUE); text(sysX, 1, 'System', C_BLACK); }
+    }
+    function drawMenuDropdown() {
+        if (!menuOpen) return;
+        const dx = 58, dy = MENUBAR_H, dw = 102, itemH = 8;
+        const dh = MENU_ITEMS.length * itemH + 2;
+        fill(dx + 1, dy + 1, dw, dh, C_DGRAY); fill(dx, dy, dw, dh, C_GRAY);
+        hline(dx, dx + dw - 1, dy, C_BLACK); hline(dx, dx + dw - 1, dy + dh - 1, C_BLACK);
+        vline(dx, dy, dy + dh - 1, C_BLACK); vline(dx + dw - 1, dy, dy + dh - 1, C_BLACK);
+        for (let i = 0; i < MENU_ITEMS.length; i++) {
+            const iy = dy + 1 + i * itemH;
+            if (MENU_ITEMS[i] === '---') { hline(dx + 2, dx + dw - 3, iy + itemH/2, C_DGRAY); continue; }
+            if (menuSelection === i) { fill(dx + 1, iy, dw - 2, itemH, C_BLUE); text(dx + 4, iy + 1, MENU_ITEMS[i], C_WHITE); }
+            else text(dx + 4, iy + 1, MENU_ITEMS[i], C_BLACK);
+        }
+    }
+    function drawWindowBorder(win) {
+        const { x, y, w, h } = win;
+        const isActive = (win.id === activeWinId);
+        const titleColor = isActive ? C_BLUE : C_DGRAY;
+        const titleText = isActive ? C_WHITE : C_GRAY;
+        fill(x + 1, y + 1, w, h, C_DGRAY); fill(x, y, w, h, C_GRAY);
+        hline(x, x + w - 1, y, C_BLACK); hline(x, x + w - 1, y + h - 1, C_BLACK);
+        vline(x, y, y + h - 1, C_BLACK); vline(x + w - 1, y, y + h - 1, C_BLACK);
+        fill(x + 1, y + 1, w - 2, 9, titleColor); text(x + 10, y + 2, win.title, titleText);
+        fill(x+2,y+2,6,6,C_GRAY); hline(x+3,x+6,y+6,C_BLACK);
+        const cbx = x + w - 8, cby = y + 2;
+        fill(cbx, cby, 6, 6, C_RED);
+        px(cbx+1,cby+1,C_WHITE); px(cbx+2,cby+2,C_WHITE); px(cbx+3,cby+3,C_WHITE); px(cbx+4,cby+4,C_WHITE);
+        px(cbx+4,cby+1,C_WHITE); px(cbx+3,cby+2,C_WHITE); px(cbx+2,cby+3,C_WHITE); px(cbx+1,cby+4,C_WHITE);
+    }
+    function drawWindowContent(win) {
+        const { x, y, w, h } = win;
+        const padX = x + 3, padY = y + 12;
+        if (win.type === 'lines' || win.type === 'notepad') {
+            const maxW = w - 6, maxH = h - 15, cols = Math.floor(maxW / 8), rows = Math.floor(maxH / 8);
+            const lines = win.type === 'notepad' ? win.buffer.split('\n') : win.lines;
+            const showLines = lines.slice(-rows);
+            for (let i = 0; i < showLines.length; i++) {
+                let line = showLines[i]; if (line.length > cols) line = line.slice(-cols);
+                text(padX, padY + i * 8, line, C_BLACK);
+            }
+            if (win.type === 'notepad' && win.id === activeWinId && cursorVisible) {
+                const lastLine = lines[lines.length - 1] || '';
+                const curLineIdx = lines.length - 1;
+                if (curLineIdx < rows) {
+                    const cx = padX + Math.min(lastLine.length, cols) * 8;
+                    const cy = padY + curLineIdx * 8;
+                    fill(cx, cy + 7, 6, 2, C_BLACK);
+                }
+            }
+        } else if (win.type === 'calculator') drawCalculator(win);
+        else if (win.type === 'paint') drawPaint(win);
+        else if (win.type === 'terminal') drawTerminal(win);
+        else if (win.type === 'files') drawFiles(win);
+        else if (win.type === 'editor') drawEditor(win);
+        else if (win.type === 'taskmgr') drawTaskManager(win);
+        else if (win.type === 'settings') drawSettings(win);
+        else if (win.type === 'devices') drawDevices(win);
+    }
+    function drawCalculator(win) {
+        const { x, y, w, h } = win;
+        const padX = x + 3, padY = y + 12;
+        const dispW = w - 6;
+        fill(padX, padY, dispW, 12, C_BLACK);
+        text(padX + 2, padY + 2, win.calcDisplay, C_LGREEN);
+        const btnW = Math.floor((w - 8) / 4), btnH = 10;
+        const labels = [['C','CE','←','/'],['7','8','9','*'],['4','5','6','-'],['1','2','3','+'],['0','.','=','=']];
+        win.buttons = [];
+        for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++)
+            win.buttons.push({ x: padX + c*btnW, y: padY + 16 + r*(btnH+1), w: btnW-1, h: btnH, label: labels[r][c] });
+        for (let i = 0; i < win.buttons.length; i++) {
+            const b = win.buttons[i];
+            const isHover = (pressedItem && pressedItem.winId === win.id && pressedItem.itemId === i);
+            fill(b.x, b.y, b.w, b.h, isHover ? C_LBLUE : C_GRAY);
+            hline(b.x, b.x+b.w-1, b.y, C_BLACK); hline(b.x, b.x+b.w-1, b.y+b.h-1, C_BLACK);
+            vline(b.x, b.y, b.y+b.h-1, C_BLACK); vline(b.x+b.w-1, b.y, b.y+b.h-1, C_BLACK);
+            text(b.x + Math.max(1, Math.floor((b.w - b.label.length*8)/2)), b.y + 1, b.label, C_BLACK);
+        }
+    }
+    function drawPaint(win) {
+        const { x, y, w, h } = win;
+        const padX = x + 2, padY = y + 12, cw = w - 4, ch = h - 22;
+        fill(padX, padY, cw, ch, C_WHITE);
+        if (win.paintBuf) for (let py = 0; py < ch; py++) for (let pxi = 0; pxi < cw; pxi++) {
+            const c = win.paintBuf[py * cw + pxi]; if (c) px(padX + pxi, padY + py, c);
+        }
+        hline(padX, padX+cw-1, padY-1, C_BLACK); hline(padX, padX+cw-1, padY+ch, C_BLACK);
+        vline(padX-1, padY, padY+ch-1, C_BLACK); vline(padX+cw, padY, padY+ch-1, C_BLACK);
+        const palY = padY + ch + 2;
+        const colors = [C_BLACK, C_RED, C_GREEN, C_BLUE, C_YELLOW, C_WHITE];
+        for (let i = 0; i < colors.length; i++) {
+            const swX = padX + i * 10;
+            fill(swX, palY, 8, 6, colors[i]);
+            if (colors[i] === win.paintColor) { hline(swX, swX+7, palY-1, C_BLACK); hline(swX, swX+7, palY+6, C_BLACK); }
+        }
+    }
+    function drawTerminal(win) {
+        const { x, y, w, h } = win;
+        const padX = x + 2, padY = y + 12;
+        const maxW = w - 4, maxH = h - 15;
+        const rows = Math.floor((maxH - 10) / 8), cols = Math.floor(maxW / 8);
+        fill(padX, padY, maxW, maxH, C_BLACK);
+        const prompt = baseName(win.termCwd) === '/' ? '/' : win.termCwd;
+        const promptText = prompt + '>'; const inputLine = promptText + win.termInput;
+        const showLines = win.termLines.slice(-rows);
+        for (let i = 0; i < showLines.length; i++) {
+            let line = showLines[i]; if (line.length > cols) line = line.slice(-cols);
+            text(padX + 1, padY + 1 + i * 8, line, C_LGREEN);
+        }
+        const inputY = padY + maxH - 10;
+        text(padX + 1, inputY, inputLine.slice(-cols), C_WHITE);
+        if (win.id === activeWinId && cursorVisible) fill(padX + 9 + Math.min(cols - 2, inputLine.length) * 8, inputY + 7, 6, 2, C_WHITE);
+    }
+    function drawFiles(win) {
+        const { x, y, w, h } = win;
+        const padX = x + 2, padY = y + 12, maxW = w - 4, maxH = h - 15;
+        fill(padX, padY, maxW, maxH, C_BLACK);
+        win.fsFiles = vfsList(win.fsCwd, '/') || [];
+        text(padX + 2, padY + 1, (win.fsCwd || '/').slice(-Math.floor(maxW / 8)), C_LCYAN);
+        const visible = Math.max(0, Math.floor((maxH - 20) / 9));
+        if (win.fsFiles.length === 0) text(padX + 4, padY + 12, '(empty)', C_GRAY);
+        else for (let i = 0; i < win.fsFiles.length && i < visible; i++) {
+            const f = win.fsFiles[i], isSel = (i === win.fsSelected);
+            if (isSel) fill(padX + 1, padY + 11 + i * 9, maxW - 2, 9, C_BLUE);
+            const label = (f.type === 'dir' ? '[+] ' : '    ') + f.name;
+            text(padX + 3, padY + 12 + i * 9, label.slice(0, Math.floor((maxW - 6) / 8)), isSel ? C_WHITE : (f.type === 'dir' ? C_LCYAN : C_LGREEN));
+        }
+        const hintY = padY + maxH - 9;
+        fill(padX, hintY, maxW, 9, C_DGRAY);
+        text(padX + 2, hintY + 1, 'N New D Del Enter Open BS Up', C_WHITE);
+    }
+    function drawEditor(win) {
+        const { x, y, w, h } = win;
+        const padX = x + 2, padY = y + 12, maxW = w - 4, maxH = h - 22;
+        fill(padX, padY, maxW, maxH, C_BLACK);
+        const lines = win.editorText.split('\n');
+        const rows = Math.floor(maxH / 8), cols = Math.floor(maxW / 8);
+        const showLines = lines.slice(-rows);
+        for (let i = 0; i < showLines.length; i++) {
+            let line = showLines[i]; if (line.length > cols) line = line.slice(-cols);
+            text(padX + 1, padY + 1 + i * 8, line, C_LGREEN);
+        }
+        if (win.id === activeWinId && cursorVisible) {
+            const lastLine = lines[lines.length - 1] || '', curLineIdx = lines.length - 1;
+            if (curLineIdx < rows) {
+                const cx = padX + 1 + Math.min(lastLine.length, cols) * 8;
+                const cy = padY + 1 + curLineIdx * 8;
+                fill(cx, cy + 7, 6, 2, C_LGREEN);
+            }
+        }
+        const statusY = padY + maxH;
+        fill(padX, statusY, maxW, 9, C_DGRAY);
+        text(padX + 2, statusY + 1, win.editorStatus || 'F5=Assemble&Run  Esc=Close', C_WHITE);
+    }
+
+    function drawTaskManager(win) {
+        const x=win.x+3, y=win.y+13, width=win.w-6;
+        fill(x,y,width,win.h-16,C_BLACK);
+        text(x+1,y+1,'TASKS '+windows.length+'/4',C_LCYAN);
+        text(x+1,y+9,'ID TITLE / TYPE',C_GRAY);
+        const rows=Math.max(0,Math.floor((win.h-32)/8));
+        windows.filter(q=>q.id!==win.id).slice(0,rows).forEach((q,i)=>{
+            const yy=y+17+i*8; text(x+1,yy,String(q.id)+' '+(q.visible?'[ ] ':'[M] ')+(q.title+' '+q.type).slice(0,Math.floor(width/8)-7),C_LGREEN);
+        });
+        text(x+1,win.y+win.h-10,'CPU '+CPU.getState()+' RAM 16MB',C_WHITE);
+    }
+    function drawSettings(win) {
+        const x=win.x+3,y=win.y+14,width=win.w-6;
+        fill(x,y,width,win.h-17,C_BLACK);
+        text(x+1,y+1,'THEME (click)',C_LCYAN);
+        const themes=['blue','green','black'];
+        themes.forEach((t,i)=>{ const yy=y+12+i*12; fill(x+2,yy,width-4,10,t===desktopTheme?C_LBLUE:C_DGRAY); text(x+5,yy+1,(t===desktopTheme?'> ':'  ')+t.toUpperCase(),C_WHITE); });
+        text(x+1,y+51,'VFS '+usedBytes()+'/'+VFS_MAX_BYTES,C_LGREEN);
+        text(x+1,y+59,'FILES '+Object.values(vfs.nodes).filter(n=>n.type==='file').length+'/'+FS_MAX_FILES,C_WHITE);
+    }
+    function drawDevices(win) {
+        const x=win.x+3,y=win.y+14,width=win.w-6; fill(x,y,width,win.h-17,C_BLACK);
+        const lines=['JS-H86 DEVICE STATUS','CPU '+CPU.getState()+' PC '+CPU.getPC().toString(16).toUpperCase(),'RAM '+(Memory.SIZE/1048576)+' MB','DISK '+(Disk.getImage().length/1024)+' KB image','DISPLAY '+Display.GFX_W+'x'+Display.GFX_H,'KEYBOARD '+(Kbd.has()?'BUFFERED':'READY'),'I/O BUS ONLINE','VFS '+Object.keys(vfs.nodes).length+' NODES'];
+        lines.slice(0,Math.floor((win.h-17)/8)).forEach((line,i)=>text(x+1,y+1+i*8,line.slice(0,Math.floor(width/8)),i===0?C_LCYAN:C_LGREEN));
+    }
+
+    function drawCursor() { const mx = Mouse.x, my = Mouse.y; px(mx, my, C_WHITE); px(mx-1, my, C_WHITE); px(mx+1, my, C_WHITE); px(mx, my-1, C_WHITE); px(mx, my+1, C_WHITE); }
+    function drawTaskbar() {
+        fill(0,H-9,W,9,C_BLACK); hline(0,W-1,H-9,C_GRAY);
+        const shown=windows.slice(-4), cell=Math.floor(W/Math.max(1,shown.length));
+        shown.forEach((w,i)=>{const xx=i*cell;fill(xx+1,H-7,cell-2,6,w.id===activeWinId&&!w.minimized?C_BLUE:C_DGRAY);text(xx+3,H-6,(w.minimized?'_ ': '')+w.title.slice(0,Math.max(2,Math.floor((cell-5)/8))),C_WHITE);});
+    }
+    function drawAll() { drawDesktop(); for (const w of windows) { if(w.minimized||!w.visible) continue; drawWindowBorder(w); drawWindowContent(w); } drawTaskbar(); drawMenuBar(); drawMenuDropdown(); drawCursor(); }
+    function tick() { if (!running) return; try { drawAll(); Display.render(); } catch (e) { console.error('[GShell2] 渲染出错:', e); } cursorBlink++; if (cursorBlink % 15 === 0) cursorVisible = !cursorVisible; timerId = setTimeout(tick, 50); }
+
+    function onMouseDown(mx, my, btn) {
+        if (!(btn & 1)) return;
+        if (my >= H-9) { const shown=windows.slice(-4),cell=Math.floor(W/Math.max(1,shown.length)),idx=Math.floor(mx/Math.max(1,cell)),w=shown[idx]; if(w){w.minimized=false;bringToFront(w.id);} return; }
+        if (my < MENUBAR_H) { if (mx >= 58 && mx < 58 + 6*8) { menuOpen = !menuOpen; menuSelection = -1; } else menuOpen = false; return; }
+        if (menuOpen) {
+            const dx = 58, dy = MENUBAR_H, dw = 102, itemH = 8, dh = MENU_ITEMS.length * itemH + 2;
+            if (mx >= dx && mx < dx+dw && my >= dy && my < dy+dh) {
+                const idx = Math.floor((my - dy - 1) / itemH);
+                if (idx >= 0 && idx < MENU_ITEMS.length && MENU_ITEMS[idx] !== '---') handleMenuItem(idx);
+                menuOpen = false; return;
+            } else menuOpen = false;
+        }
+        const hit = hitTest(mx, my);
+        if (hit.id === 0) return;
+        bringToFront(hit.id);
+        if (hit.region === 'close') { closeWin(hit.id); return; }
+        if (hit.region === 'minimize') { const w=findWin(hit.id); if(w)w.minimized=true; return; }
+        if (hit.region === 'title') { const w = findWin(hit.id); if (w) { draggingWinId = w.id; dragOffsetX = mx - w.x; dragOffsetY = my - w.y; } return; }
+        if (hit.region === 'resize') { const w=findWin(hit.id); if(w){resizingWinId=w.id;resizeStartX=mx;resizeStartY=my;resizeStartW=w.w;resizeStartH=w.h;} return; }
+        const w = findWin(hit.id); if (!w) return;
+        if (w.type === 'files') {
+            const padY = w.y + 12, localY = my - padY - 11;
+            if (localY >= 0 && localY < 7 * 9) { const idx = Math.floor(localY / 9); if (idx >= 0 && idx < w.fsFiles.length) w.fsSelected = idx; }
+        }
+        handleContentClick(w, mx, my, true);
+    }
+    function onMouseMove(mx, my) {
+        if (resizingWinId) { const w=findWin(resizingWinId); if(w){const oldW=w.w,oldH=w.h;w.w=Math.max(52,Math.min(W-w.x,resizeStartW+mx-resizeStartX));w.h=Math.max(38,Math.min(H-9-w.y,resizeStartH+my-resizeStartY));if(w.type==='paint'&&(w.w!==oldW||w.h!==oldH)){const nw=w.w-4,nh=w.h-22,buf=new Uint8Array(nw*nh);if(w.paintBuf){const ow=oldW-4,oh=oldH-22;for(let yy=0;yy<Math.min(oh,nh);yy++)for(let xx=0;xx<Math.min(ow,nw);xx++)buf[yy*nw+xx]=w.paintBuf[yy*ow+xx];}w.paintBuf=buf;}} return; }
+        if (draggingWinId) { const w = findWin(draggingWinId); if (w) { w.x = Math.max(0, Math.min(W - w.w, mx - dragOffsetX)); w.y = Math.max(MENUBAR_H, Math.min(H - 10 - w.h, my - dragOffsetY)); } return; }
+        if (menuOpen) {
+            const dx = 58, dy = MENUBAR_H, dw = 102, itemH = 8, dh = MENU_ITEMS.length * itemH + 2;
+            if (mx >= dx && mx < dx+dw && my >= dy && my < dy+dh) { const idx = Math.floor((my - dy - 1) / itemH); menuSelection = (idx >= 0 && idx < MENU_ITEMS.length) ? idx : -1; } else menuSelection = -1;
+        }
+        const hit = hitTest(mx, my);
+        if (hit.id > 0) { const w = findWin(hit.id); if (w) handleContentClick(w, mx, my, false); }
+    }
+    function onMouseUp(mx, my, btn) {
+        if (resizingWinId) { resizingWinId=0; return; }
+        if (draggingWinId) { draggingWinId = 0; pressedItem = null; return; }
+        if (pressedItem) { const w = findWin(pressedItem.winId); if (w) handleContentClick(w, mx, my, 'up'); pressedItem = null; }
+    }
+    function handleContentClick(w, mx, my, isDown) {
+        if (w.type === 'calculator') {
+            if (!w.buttons) return;
+            for (let i = 0; i < w.buttons.length; i++) {
+                const b = w.buttons[i];
+                if (mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h) {
+                    if (isDown === true) { pressedItem = { winId: w.id, itemId: i }; calcInput(w, b.label); }
+                    return;
+                }
+            }
+        } else if (w.type === 'settings' && isDown === true) {
+            const localY=my-(w.y+14); const themes=['blue','green','black']; const idx=Math.floor((localY-12)/12);
+            if(idx>=0&&idx<themes.length){desktopTheme=themes[idx];try{localStorage.setItem('gsh2_theme',desktopTheme);}catch(e){}}
+        } else if (w.type === 'taskmgr' && isDown === true) {
+            const rows=windows.filter(q=>q.id!==w.id); const idx=Math.floor((my-(w.y+30))/8); if(idx>=0&&idx<rows.length) closeWin(rows[idx].id);
+        } else if (w.type === 'paint') {
+            const padX = w.x + 2, padY = w.y + 12, cw = w.w - 4, ch = w.h - 22;
+            const palY = padY + ch + 2;
+            if (my >= palY && my < palY + 6) {
+                const colors = [C_BLACK, C_RED, C_GREEN, C_BLUE, C_YELLOW, C_WHITE];
+                const idx = Math.floor((mx - padX) / 10);
+                if (idx >= 0 && idx < colors.length) { w.paintColor = colors[idx]; return; }
+            }
+            if (mx >= padX && mx < padX + cw && my >= padY && my < padY + ch) {
+                if (isDown === true) pressedItem = { winId: w.id, itemId: 'paint' };
+                const pxi = mx - padX, pyi = my - padY;
+                if (pxi >= 0 && pxi < cw && pyi >= 0 && pyi < ch) w.paintBuf[pyi * cw + pxi] = w.paintColor;
+            }
+        }
+    }
+    function calcInput(w, label) {
+        const d = w.calcDisplay;
+        if (label === 'C') { w.calcDisplay = '0'; w.calcOp = null; w.calcAcc = 0; return; }
+        if (label === 'CE') { w.calcDisplay = '0'; return; }
+        if (label === '←') { w.calcDisplay = d.length > 1 ? d.slice(0, -1) : '0'; return; }
+        if ('+-*/'.includes(label)) { w.calcAcc = parseFloat(d) || 0; w.calcOp = label; w.calcDisplay = '0'; return; }
+        if (label === '=') {
+            const b = parseFloat(d) || 0; let r = w.calcAcc;
+            switch (w.calcOp) { case '+': r += b; break; case '-': r -= b; break; case '*': r *= b; break; case '/': r = b === 0 ? 0 : r / b; break; default: r = b; }
+            let s = (Math.round(r * 100) / 100).toString(); if (s.length > 8) s = s.slice(0, 8);
+            w.calcDisplay = s; w.calcOp = null; w.calcAcc = 0; return;
+        }
+        if (label === '.') { if (!d.includes('.')) w.calcDisplay = d + '.'; return; }
+        if (d === '0') w.calcDisplay = label; else if (d.length < 8) w.calcDisplay = d + label;
+    }
+    function safeMath(expr) {
+        const tokens = String(expr).match(/\d+(?:\.\d+)?|[()+\-*/%]/g) || [];
+        if (tokens.join('') !== String(expr).replace(/\s+/g,'')) throw new Error('invalid token');
+        let i=0;
+        function primary() { const t=tokens[i++]; if (t==='(') { const v=add(); if(tokens[i++]!==')') throw new Error('missing )'); return v; } if(t==='+'||t==='-') { const v=primary(); return t==='-'?-v:v; } if(!t || !/^\d/.test(t)) throw new Error('number expected'); return Number(t); }
+        function mul() { let v=primary(); while(['*','/','%'].includes(tokens[i])) { const op=tokens[i++], r=primary(); v=op==='*'?v*r:op==='/'?v/r:v%r; } return v; }
+        function add() { let v=mul(); while(tokens[i]==='+'||tokens[i]==='-') { const op=tokens[i++],r=mul(); v=op==='+'?v+r:v-r; } return v; }
+        const value=add(); if(i!==tokens.length || !Number.isFinite(value)) throw new Error('invalid expression'); return value;
+    }
+    function shellSplitTop(raw, delimiter) {
+        const out=[]; let quote='', escape=false, start=0;
+        for(let i=0;i<raw.length;i++){ const c=raw[i]; if(escape){escape=false;continue;} if(c==='\\'){escape=true;continue;} if(quote){if(c===quote)quote='';continue;} if(c==='"'||c==="'"){quote=c;continue;} if(raw.startsWith(delimiter,i)){out.push(raw.slice(start,i).trim()); i+=delimiter.length-1; start=i+1;} }
+        out.push(raw.slice(start).trim()); return out;
+    }
+    function shellExpand(raw) { return String(raw).replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (_,k)=>shellEnv[k] ?? ''); }
+    function termExec(w, raw) {
+        const source=String(raw||'').trim(); if(!source) return;
+        w.termLines.push(w.termCwd+'> '+source);
+        // A small shell grammar: command separators, &&, pipes and output redirection.
+        const segments=shellSplitTop(source,';');
+        for(const segment0 of segments){ if(!segment0) continue; let segment=segment0, ok=true;
+            const andParts=shellSplitTop(segment,'&&');
+            for(const part0 of andParts){ if(!ok) break; let part=shellExpand(part0), redirect=null, append=false;
+                let m=part.match(/\s(>>|>)\s*(.+)$/); if(m){ redirect=m[2].trim().replace(/^(["'])(.*)\1$/,'$2'); append=m[1]==='>>'; part=part.slice(0,m.index).trim(); }
+                const pipes=shellSplitTop(part,'|'); let pipe='';
+                for(const pc of pipes){ const before=w.termLines.length; termExecSimple(w,pc,pipe); pipe=w.termLines.slice(before).join('\n'); w.termLines.splice(before); }
+                if(redirect){ const dest=normPath(redirect,w.termCwd); ok=vfsWrite(dest,pipe,append,'/'); if(!ok) w.termLines.push('Error: redirection failed: '+dest); }
+                else if(pipe) pipe.split('\n').forEach(line=>w.termLines.push(line));
+                if (/^Error:/.test(pipe)) ok=false;
+                if(w.termLines.length>300) w.termLines=w.termLines.slice(-300);
+            }
+        }
+    }
+    function termExecSimple(w, raw, stdinText) {
+        const cmd = String(raw || '').trim();
+        if (!cmd) return;
+        const args = []; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m;
+        while ((m = re.exec(cmd))) args.push(m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3]);
+        const name = (args.shift() || '').toLowerCase(); const arg = args[0];
+        const out = value => String(value).split('\n').forEach(line => w.termLines.push(line));
+        const fail = msg => out('Error: ' + msg);
+        const target = a => normPath(a || '.', w.termCwd);
+        switch (name) {
+            case 'help': out('help clear echo ver whoami pwd history env export'); out('ls cd mkdir touch cat write append rm rmdir mv cp'); out('tree stat find grep calc date df trash restore'); out('source script.gs | cmd1 && cmd2 | cmd > file >> file'); out('set theme blue|green|black'); out('Quotes supported. Scripts run in the virtual shell.'); break;
+            case 'clear': case 'cls': w.termLines = []; break;
+            case 'whoami': out('guest'); break;
+            case 'history': w.termHistory.forEach((line, i) => out((i + 1) + '  ' + line)); break;
+            case 'echo': out(args.join(' ')); break;
+            case 'env': Object.keys(shellEnv).sort().forEach(k=>out(k+'='+shellEnv[k])); break;
+            case 'export': { const kv=cmd.slice(cmd.indexOf(' ')+1).match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/); if(!kv) fail('usage: export NAME=value'); else shellEnv[kv[1]]=kv[2].replace(/^(["'])(.*)\1$/,'$2'); break; }
+            case 'set': { if(args[0]==='theme'&&['blue','green','black'].includes(args[1])){desktopTheme=args[1];try{localStorage.setItem('gsh2_theme',desktopTheme);}catch(e){}out('Theme set: '+desktopTheme);} else fail('usage: set theme blue|green|black'); break; }
+            case 'df': out('Nodes: '+Object.keys(vfs.nodes).length); out('Files: '+Object.values(vfs.nodes).filter(n=>n.type==='file').length+'/'+FS_MAX_FILES); out('Used: '+usedBytes()+'/'+VFS_MAX_BYTES+' bytes'); break;
+            case 'grep': { const pattern=args.shift(); if(!pattern){fail('usage: grep pattern [file]');break;} let data=stdinText||''; if(args[0]){const n=vfsStat(target(args[0]),'/'); if(!n||n.type!=='file'){fail('file not found');break;} data=n.content;} data.split('\n').filter(line=>line.toLowerCase().includes(pattern.toLowerCase())).forEach(out); break; }
+            case 'find': { const root=target(arg||'/'); if(!vfsStat(root,'/')){fail('path not found');break;} Object.keys(vfs.nodes).filter(k=>k===root||k.startsWith(root==='/'?'/':root+'/')).forEach(k=>out(k)); break; }
+            case 'trash': trash.forEach((t,i)=>out(i+'  '+t.path)); if(!trash.length) out('(empty)'); break;
+            case 'restore': { const idx=Number(arg); const t=trash[idx]; if(!t){fail('usage: restore index');break;} const group=t.node.type==='dir'?trash.filter(x=>x.path===t.path||x.path.startsWith(t.path+'/')):[t]; if(group.some(x=>vfs.nodes[x.path])){fail('destination exists');break;} const added=[]; let parentOK=true; for(const x of group){if(x.path!=='/'&&(!vfs.nodes[parentPath(x.path)]||vfs.nodes[parentPath(x.path)].type!=='dir')){parentOK=false;break;} vfs.nodes[x.path]=x.node; added.push(x.path);} if(parentOK&&persistVFS()){trash=trash.filter(x=>!group.includes(x));localStorage.setItem(TRASH_KEY,JSON.stringify(trash));out('restored '+t.path);} else {added.forEach(k=>delete vfs.nodes[k]);fail('restore failed: parent missing or storage error');} break; }
+            case 'source': case '.': { const path=target(arg||''); const n=vfsStat(path,'/'); if(!n||n.type!=='file'){fail('script not found');break;} const lines=n.content.split(/\r?\n/); if(lines.length>200){fail('script exceeds 200 lines');break;} lines.forEach(line=>{if(line.trim()&&!line.trim().startsWith('#'))termExec(w,line);}); break; }
+            case 'ver': out('GShell2 Virtual OS 5.1 | JS-H86 32-bit'); break;
+            case 'pwd': out(w.termCwd); break;
+            case 'ls': {
+                const p = target(arg), items = vfsList(p, '/');
+                if (!items) { fail('path not found: ' + p); break; }
+                if (!items.length) { out('(empty)'); break; }
+                items.forEach(f => out((f.type === 'dir' ? '[DIR]  ' : '[FILE] ') + f.name + (f.type === 'file' ? ' (' + f.content.length + ' B)' : ''))); break;
+            }
+            case 'cd': {
+                const p = target(arg || '/'), node = vfsStat(p, '/');
+                if (!node || node.type !== 'dir') fail('directory not found: ' + p); else w.termCwd = p;
+                break;
+            }
+            case 'mkdir': if (!arg) fail('usage: mkdir path'); else if (!vfsMkdir(target(arg), '/')) fail('cannot create directory'); break;
+            case 'touch': if (!arg) fail('usage: touch file'); else if (!vfsStat(target(arg), '/') && !vfsWrite(target(arg), '', false, '/')) fail('cannot create file'); else if (vfsStat(target(arg), '/')) { const n=vfsStat(target(arg), '/'); if(n.type!=='file') fail('not a file'); else { n.mtime=Date.now(); persistVFS(); } } break;
+            case 'cat': { if (!arg) { fail('usage: cat file'); break; } const n=vfsStat(target(arg), '/'); if (!n || n.type !== 'file') fail('file not found'); else out(n.content || '(empty file)'); break; }
+            case 'write': case 'append': {
+                if (args.length < 2) { fail('usage: ' + name + ' file text'); break; }
+                const p = target(args.shift()), content = args.join(' ');
+                if (!vfsWrite(p, content, name === 'append', '/')) fail('write failed (check path or disk capacity)'); break;
+            }
+            case 'rm': { const recursive=args.includes('-r')||args.includes('-rf'), a=args.filter(x=>!x.startsWith('-'))[0], p=target(a), n=a&&vfsStat(p,'/'); if(!n) fail('file not found'); else { const subtree=Object.keys(vfs.nodes).filter(k=>k===p||k.startsWith(p+'/')); subtree.forEach(k=>trash.push({path:k,node:JSON.parse(JSON.stringify(vfs.nodes[k]))})); if(n.type==='dir'&&!recursive){trash=trash.filter(t=>!subtree.includes(t.path));fail('directory requires rm -r');} else if(vfsRemove(p,recursive,'/')){try{localStorage.setItem(TRASH_KEY,JSON.stringify(trash));}catch(e){} } else {trash=trash.filter(t=>!subtree.includes(t.path));fail('remove failed');} } break; }
+            case 'rmdir': { const p=target(arg), n=arg&&vfsStat(p,'/'); if(!n||n.type!=='dir'){fail('directory not found');break;} const subtree=Object.keys(vfs.nodes).filter(k=>k===p||k.startsWith(p+'/')); if(subtree.length>1){fail('directory not empty');break;} const oldTrash=trash.slice(); trash.push({path:p,node:JSON.parse(JSON.stringify(n))}); if(vfsRemove(p,false,'/')){try{localStorage.setItem(TRASH_KEY,JSON.stringify(trash));}catch(e){trash=oldTrash;fail('trash storage failed');}} else {trash=oldTrash;fail('remove failed');} break; }
+            case 'mv': case 'cp': {
+                if (args.length < 2) { fail('usage: ' + name + ' source destination'); break; }
+                const src=target(args[0]), dst=target(args[1]), n=vfsStat(src, '/');
+                if (!n) { fail('source not found'); break; }
+                if (src === dst || dst.startsWith(src+'/')) { fail('invalid destination'); break; }
+                let dest=dst; const dn=vfsStat(dst, '/'); if (dn && dn.type==='dir') dest=normPath(baseName(src), dst);
+                if (vfs.nodes[dest]) { fail('destination already exists'); break; }
+                const parent=vfsStat(parentPath(dest),'/'); if(!parent||parent.type!=='dir'){fail('destination parent missing');break;}
+                const subtree=Object.keys(vfs.nodes).filter(k=>k===src||k.startsWith(src+'/')).sort((a,b)=>a.length-b.length);
+                const additions={}; for(const oldPath of subtree){const newPath=dest+oldPath.slice(src.length); additions[newPath]=JSON.parse(JSON.stringify(vfs.nodes[oldPath]));}
+                if(Object.keys(vfs.nodes).length+Object.keys(additions).length>FS_MAX_FILES+1024){fail('filesystem node limit');break;}
+                const snapshot = Object.assign({}, vfs.nodes);
+                Object.assign(vfs.nodes, additions);
+                if(name==='mv') subtree.forEach(k => delete vfs.nodes[k]);
+                if(!persistVFS()) { vfs.nodes = snapshot; fail(name==='mv'?'move could not be committed':'storage write failed'); }
+                break;
+            }
+            case 'tree': {
+                const root=target(arg || '.'), node=vfsStat(root, '/'); if (!node || node.type!=='dir') { fail('directory not found'); break; }
+                const walk=(p,depth)=>{ const items=vfsList(p, '/'); for(const f of items||[]){ out('  '.repeat(depth)+(f.type==='dir'?'[+] ':'- ')+f.name); if(f.type==='dir'&&depth<8) walk(f.path,depth+1); } };
+                out(root); walk(root,0); break;
+            }
+            case 'stat': { if(!arg){fail('usage: stat path');break;} const p=target(arg), n=vfsStat(p,'/'); if(!n) fail('not found'); else { out('Path: '+p); out('Type: '+n.type); out('Size: '+(n.type==='file'?utf8Size(n.content||''):0)+' bytes'); out('Modified: '+new Date(n.mtime).toLocaleString()); } break; }
+            case 'date': out(new Date().toString()); break;
+            case 'calc': { const expr=args.join(' '); try { out(String(safeMath(expr))); } catch(e) { fail('invalid arithmetic expression'); } break; }
+            default: fail('command not found: ' + name + ' (type help)');
+        }
+        if (w.termLines.length > 300) w.termLines = w.termLines.slice(-300);
+    }
+
+    function filesNew(w) {
+        const name = prompt('文件名:', 'newfile.txt');
+        if (!name) return;
+        const path = normPath(name, w.fsCwd);
+        if (!vfsWrite(path, '', false, '/')) { alert('无法创建：名称重复、目录不存在或虚拟磁盘空间不足'); return; }
+        w.fsFiles = vfsList(w.fsCwd, '/'); w.fsSelected = w.fsFiles.findIndex(f => f.path === path);
+    }
+    function filesDelete(w) {
+        if (w.fsSelected < 0 || w.fsSelected >= w.fsFiles.length) return;
+        const f = w.fsFiles[w.fsSelected];
+        const subtree=Object.keys(vfs.nodes).filter(k=>k===f.path||k.startsWith(f.path+'/')); subtree.forEach(k=>trash.push({path:k,node:JSON.parse(JSON.stringify(vfs.nodes[k]))}));
+        if (!vfsRemove(f.path, false, '/')) { trash=trash.filter(t=>!subtree.includes(t.path)); alert('文件夹不为空'); return; } try{localStorage.setItem(TRASH_KEY,JSON.stringify(trash));}catch(e){}
+        w.fsFiles = vfsList(w.fsCwd, '/'); w.fsSelected = -1;
+    }
+    function filesOpen(w) {
+        if (w.fsSelected < 0 || w.fsSelected >= w.fsFiles.length) return;
+        const f = w.fsFiles[w.fsSelected];
+        if (f.type === 'dir') { w.fsCwd = f.path; w.fsSelected = -1; return; }
+        createWin({ x: 15, y: 18, w: 130, h: 90, title: f.name, type: 'editor', editorText: f.content, fsPath: f.path });
+    }
+    function editorRun(w) {
+        const r = assemble(w.editorText, 0x0100);
+        if(!r.ok) { w.editorStatus = 'ERR: ' + r.errors[0]; return; }
+        Memory.writeBlock(0x0100, r.bytes); CPU.reset(); CPU.setPC(0x0100);
+        const rr = CPU.run(1000);
+        w.editorStatus = 'OK ' + rr.executed + ' | R0=' + CPU.getReg(0);
+        if (w.fsPath) vfsWrite(w.fsPath, w.editorText, false, '/');
+        else for (let i = 0; i < FS_MAX_FILES; i++) { const f = fsReadFile(i); if (f && f.name === w.title) { fsWriteFile(i, w.title, w.editorText); break; } }
+    }
+
+    function handleMenuItem(idx) {
+        const item = MENU_ITEMS[idx];
+        switch (item) {
+            case 'New Notepad': createWin({ x: 20, y: 20, w: 100, h: 70, title: 'Notepad', type: 'notepad', buffer: '' }); break;
+            case 'Calculator': createWin({ x: 20, y: 20, w: 70, h: 80, title: 'Calc', type: 'calculator' }); break;
+            case 'Paint': createWin({ x: 20, y: 20, w: 100, h: 80, title: 'Paint', type: 'paint' }); break;
+            case 'Terminal': createWin({ x: 15, y: 18, w: 120, h: 80, title: 'Terminal', type: 'terminal' }); break;
+            case 'Files': createWin({ x: 15, y: 18, w: 120, h: 80, title: 'Files', type: 'files' }); break;
+            case 'Editor': createWin({ x: 10, y: 15, w: 140, h: 95, title: 'Editor', type: 'editor' }); break;
+            case 'Task Manager': createWin({ x: 18, y: 16, w: 124, h: 88, title: 'Task Manager', type: 'taskmgr' }); break;
+            case 'Settings': createWin({ x: 18, y: 16, w: 124, h: 88, title: 'System Settings', type: 'settings' }); break;
+            case 'Device Monitor': createWin({ x: 18, y: 16, w: 124, h: 88, title: 'Device Monitor', type: 'devices' }); break;
+            case 'Close All': windows = []; activeWinId = 0; break;
+            case 'About': createWin({ x: 30, y: 25, w: 100, h: 60, title: 'About', type: 'lines', lines: ['JS-H86 C3', '32-bit CPU', '8-byte instr', 'RAM 16MB'] }); break;
+            case 'Exit': exit(); break;
+        }
+    }
+
+    function onKeyDown(e) {
+        const w = findWin(activeWinId); if (!w) return;
+        if (w.type === 'notepad') {
+            if (e.ctrlKey && e.key.toLowerCase()==='c') { appClipboard={type:'text',content:w.buffer}; e.preventDefault(); return; }
+            if (e.ctrlKey && e.key.toLowerCase()==='v') { if(appClipboard&&appClipboard.type==='text') w.buffer+=appClipboard.content; e.preventDefault(); return; }
+            if (e.key === 'Backspace') { w.buffer = w.buffer.slice(0, -1); e.preventDefault(); return; }
+            if (e.key === 'Enter') { w.buffer += '\n'; e.preventDefault(); return; }
+            if (e.key.length === 1 && w.buffer.length < 500) { w.buffer += e.key; e.preventDefault(); }
+        } else if (w.type === 'terminal') {
+            if (e.key === 'Backspace') { w.termInput = w.termInput.slice(0, -1); e.preventDefault(); return; }
+            if (e.key === 'Enter') { const command=w.termInput; if(command.trim()){ w.termHistory.push(command); if(w.termHistory.length>50) w.termHistory.shift(); } termExec(w, command); w.termInput = ''; w.termHistoryIndex=w.termHistory.length; e.preventDefault(); return; }
+            if (e.key === 'ArrowUp') { if(w.termHistory.length){ w.termHistoryIndex=Math.max(0,w.termHistoryIndex-1); w.termInput=w.termHistory[w.termHistoryIndex]||''; } e.preventDefault(); return; }
+            if (e.key === 'ArrowDown') { w.termHistoryIndex=Math.min(w.termHistory.length,w.termHistoryIndex+1); w.termInput=w.termHistory[w.termHistoryIndex]||''; e.preventDefault(); return; }
+            if (e.key.length === 1 && w.termInput.length < 120) { w.termInput += e.key; e.preventDefault(); }
+        } else if (w.type === 'calculator') {
+            if (e.key >= '0' && e.key <= '9') { calcInput(w, e.key); e.preventDefault(); }
+            else if ('+-*/'.includes(e.key)) { calcInput(w, e.key); e.preventDefault(); }
+            else if (e.key === 'Enter' || e.key === '=') { calcInput(w, '='); e.preventDefault(); }
+            else if (e.key === 'Backspace') { calcInput(w, '←'); e.preventDefault(); }
+            else if (e.key === 'Escape') { calcInput(w, 'C'); e.preventDefault(); }
+        } else if (w.type === 'files') {
+            if (e.ctrlKey && e.key.toLowerCase()==='c') { const f=w.fsFiles[w.fsSelected]; if(f) appClipboard={type:'file',name:f.name,content:f.content||''}; e.preventDefault(); return; }
+            else if (e.ctrlKey && e.key.toLowerCase()==='v') { if(appClipboard&&appClipboard.type==='file'){let name=appClipboard.name, path=normPath(name,w.fsCwd), n=1; while(vfs.nodes[path]){const dot=name.lastIndexOf('.');path=normPath((dot>0?name.slice(0,dot):name)+' copy '+n+(dot>0?name.slice(dot):''),w.fsCwd);n++;} if(vfsWrite(path,appClipboard.content,false,'/'))w.fsSelected=(vfsList(w.fsCwd,'/')||[]).findIndex(x=>x.path===path); } e.preventDefault(); return; }
+            else if (e.key === 'n' || e.key === 'N') { filesNew(w); e.preventDefault(); }
+            else if (e.key === 'd' || e.key === 'D') { filesDelete(w); e.preventDefault(); }
+            else if (e.key === 'Enter') { filesOpen(w); e.preventDefault(); }
+            else if (e.key === 'Backspace') { w.fsCwd = parentPath(w.fsCwd); w.fsSelected = -1; e.preventDefault(); }
+            else if (e.key === 'ArrowUp') { w.fsSelected = Math.max(0, w.fsSelected - 1); e.preventDefault(); }
+            else if (e.key === 'ArrowDown') { w.fsSelected = Math.min(w.fsFiles.length - 1, w.fsSelected + 1); e.preventDefault(); }
+        } else if (w.type === 'editor') {
+            if (e.ctrlKey && e.key.toLowerCase()==='c') { appClipboard={type:'text',content:w.editorText}; e.preventDefault(); return; }
+            if (e.ctrlKey && e.key.toLowerCase()==='v') { if(appClipboard&&appClipboard.type==='text')w.editorText+=appClipboard.content; e.preventDefault(); return; }
+            if (e.key === 'F5') { editorRun(w); e.preventDefault(); return; }
+            if (e.key === 'Backspace') { w.editorText = w.editorText.slice(0, -1); e.preventDefault(); return; }
+            if (e.key === 'Enter') { w.editorText += '\n'; e.preventDefault(); return; }
+            if (e.key === 'Tab') { w.editorText += '  '; e.preventDefault(); return; }
+            if (e.key.length === 1 && w.editorText.length < 800) { w.editorText += e.key; e.preventDefault(); }
+        }
+    }
+
+    function boot() {
+        if (running) return; running = true;
+        const screen = document.getElementById('c2-screen'); screen.style.display = 'flex'; void screen.offsetWidth;
+        if (!Display.initCanvas(document.getElementById('c2-canvas'))) { running = false; return; }
+        Display.clearGfx(C_BLUE); Display.render();
+        cursorBlink = 0; cursorVisible = true; nextWinId = 1; activeWinId = 0;
+        windows = []; menuOpen=false; menuSelection=-1; draggingWinId=0; resizingWinId=0; pressedItem=null;
+        createWin({ x: 30, y: 20, w: 100, h: 70, title: 'System Info', type: 'lines', lines: ['GShell2 Virtual OS 5.1', 'JS-H86 32-bit CPU', 'VFS + Shell + Tools'] });
+        bindCanvasInput(); tick();
+        console.info('[GShell2] v5.1 ready');
+    }
+    function bindCanvasInput() {
+        const canvas = document.getElementById('c2-canvas');
+        if (!canvas || canvas._bound) return; canvas._bound = true;
+        function pos(e) { const r = canvas.getBoundingClientRect(); return { x: Math.max(0, Math.min(159, Math.floor((e.clientX-r.left)/r.width*160))), y: Math.max(0, Math.min(119, Math.floor((e.clientY-r.top)/r.height*120))) }; }
+        canvas.addEventListener('mousedown', e => { const p = pos(e); Mouse.x = p.x; Mouse.y = p.y; onMouseDown(p.x, p.y, 1); e.preventDefault(); });
+        canvas.addEventListener('mousemove', e => { const p = pos(e); Mouse.x = p.x; Mouse.y = p.y; onMouseMove(p.x, p.y); });
+        canvas.addEventListener('mouseup', e => { onMouseUp(); });
+        window.addEventListener('mouseup', () => { if(resizingWinId||draggingWinId||pressedItem) onMouseUp(); });
+        window.addEventListener('keydown', e => { if (!running) return; if (document.activeElement.id === 'input-field') return; if (e.key === 'Escape' && !findWin(activeWinId)) { exit(); e.preventDefault(); return; } onKeyDown(e); });
+    }
+    function exit() {
+        running = false;
+        if (timerId) { clearTimeout(timerId); timerId = null; }
+        document.getElementById('c2-screen').style.display = 'none';
+        document.getElementById('launcher').style.display = 'grid';
+    }
+    return { boot, exit, isRunning: () => running };
+})();
+document.getElementById('start-button').addEventListener('click', () => {
+    document.getElementById('launcher').style.display = 'none';
+    GShell2.boot();
+});
+</script>
+</body>
+</html>
