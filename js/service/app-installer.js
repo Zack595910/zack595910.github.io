@@ -139,9 +139,9 @@
             var manifest = {
                 id: appId,
                 name: s.name.trim(),
-                icon: s.icon || (rt.ecosystem === 'kd' ? '📦' :
-                                 rt.ecosystem === 'rf' ? '📜' :
-                                 rt.ecosystem === 'sys' ? '⚡' : '🧩'),
+                icon: s.icon || (rt.ecosystem === 'kd' ? 'package' :
+                                 rt.ecosystem === 'rf' ? 'rf' :
+                                 rt.ecosystem === 'sys' ? 'sys' : 'app'),
                 description: s.description || '',
                 ext: ext,
                 ecosystem: rt.ecosystem,

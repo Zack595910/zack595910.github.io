@@ -390,8 +390,8 @@
         var h = cmd.args[2] || 300;
         var svc = G.EznK.Service && G.EznK.Service.window;
         var created = svc
-            ? svc.open({ title: title, width: w, height: h, icon: '[R]', ecosystem: 'script', appId: 'rf:' + title })
-            : ui.Window.Create({ title: title, width: w, height: h, icon: '[R]', ecosystem: 'script' });
+            ? svc.open({ title: title, width: w, height: h, icon: 'rf', ecosystem: 'script', appId: 'rf:' + title })
+            : ui.Window.Create({ title: title, width: w, height: h, icon: 'rf', ecosystem: 'script' });
         if (created.status !== S.OK) {
             LOG.error('rf window create failed: ' + created.reason);
             return null;

@@ -617,12 +617,19 @@
     }
 
     /** listChildren(path, recursive) -> Promise<{status, value: entry[]}> */
+    /**
+     * listChildren(path, recursive)
+     *
+     * 之前每次都调 loadAll() -> getStore.getAll() 全量读 IDB。
+     * 文件一多（几百个）每次打开文件管理器都卡。
+     * 现在优先用内存 mirror（已在 hydrate 时建好，且增删改都会同步更新），
+     * 只有 mirror 未就绪时才回退到 loadAll。
+     */
     function listChildren(path, recursive) {
-        return loadAll().then(function (r) {
-            if (r.status !== S.OK) { return r; }
+        function collect(records) {
             var out = [];
-            for (var i = 0; i < r.value.length; i++) {
-                var rec = r.value[i];
+            for (var i = 0; i < records.length; i++) {
+                var rec = records[i];
                 if (rec.path === path) { continue; }
                 if (recursive) {
                     if (isUnder(rec.path, path)) { out.push(toEntry(rec)); }
@@ -634,7 +641,33 @@
                 if (a.type !== b.type) { return a.type === 'dir' ? -1 : 1; }
                 return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
             });
-            return ok(out);
+            return out;
+        }
+
+        if (mirrorReady) {
+            var list = [];
+            var keys = Object.keys(mirror);
+            for (var k = 0; k < keys.length; k++) {
+                var rec = mirror[keys[k]];
+                if (!rec) { continue; }
+                /* mirror 里存的是精简记录（无 name/path），这里按 key 补回，
+                 * 否则 collect 里 parentOf(rec.path) 会拿到 undefined 崩掉。 */
+                var full = {
+                    name: baseOf(keys[k]),
+                    path: keys[k],
+                    type: rec.type,
+                    size: rec.size,
+                    mode: rec.mode,
+                    createdAt: rec.createdAt,
+                    modifiedAt: rec.modifiedAt
+                };
+                list.push(full);
+            }
+            return asyncOk(collect(list));
+        }
+        return loadAll().then(function (r) {
+            if (r.status !== S.OK) { return r; }
+            return ok(collect(r.value));
         });
     }
 
@@ -1049,15 +1082,76 @@
 
     /** usage() -> Promise<{status, value:{files, dirs, bytes}}> */
     function usage() {
-        return loadAll().then(function (r) {
-            if (r.status !== S.OK) { return r; }
+        function count(records) {
             var files = 0, dirs = 0, bytes = 0;
-            r.value.forEach(function (rec) {
+            records.forEach(function (rec) {
                 if (rec.type === 'dir') { dirs++; } else { files++; bytes += rec.size || 0; }
             });
-            return ok({ files: files, dirs: dirs, bytes: bytes });
+            return { files: files, dirs: dirs, bytes: bytes };
+        }
+        if (mirrorReady) {
+            var list = [];
+            var keys = Object.keys(mirror);
+            for (var k = 0; k < keys.length; k++) { list.push(mirror[keys[k]]); }
+            return asyncOk(count(list));
+        }
+        return loadAll().then(function (r) {
+            if (r.status !== S.OK) { return r; }
+            return ok(count(r.value));
         });
     }
+
+    /* =================================================================
+     * 大容量保护：文件数量/总量超阈值时给出提示，并可一键清理
+     * ============================================================== */
+    var LIMITS = { files: 1000, bytes: 50 * 1024 * 1024 };   /* 1000 个文件 / 50MB */
+
+    /** pressure() -> { status, value: { files, bytes, level } } */
+    function pressure() {
+        return usage().then(function (r) {
+            if (r.status !== S.OK) { return r; }
+            var v = r.value;
+            var level = 'ok';
+            if (v.files > LIMITS.files || v.bytes > LIMITS.bytes) { level = 'high'; }
+            else if (v.files > LIMITS.files * 0.8 || v.bytes > LIMITS.bytes * 0.8) { level = 'warn'; }
+            return ok({ files: v.files, bytes: v.bytes, level: level, limits: LIMITS });
+        });
+    }
+
+    /** gc(spec) - 清理过期的临时文件与空目录
+     *    spec.tempPaths: 要删的临时路径数组
+     *    spec.maxTempAgeMs: 超过这个时间的临时文件都删（默认 24h）
+     */
+    function gc(spec) {
+        var s = spec || {};
+        var now = Date.now();
+        var maxAge = (typeof s.maxTempAgeMs === 'number') ? s.maxTempAgeMs : 24 * 3600 * 1000;
+        return usage().then(function () {
+            return loadAll();
+        }).then(function (r) {
+            if (r.status !== S.OK) { return r; }
+            var removed = 0;
+            var chain = Promise.resolve();
+            r.value.forEach(function (rec) {
+                /* 临时目录 /Temp 和 /Tmp 下的文件按年龄清理 */
+                var inTemp = isUnder(rec.path, '/Temp') || isUnder(rec.path, '/Tmp');
+                if (rec.type === 'dir') { return; }
+                if (inTemp && (now - (rec.createdAt || 0)) > maxAge) {
+                    chain = chain.then(function () {
+                        return deleteFile(rec.path).then(function (dr) {
+                            if (dr.status === S.OK) { removed++; }
+                        });
+                    });
+                }
+            });
+            return chain.then(function () {
+                return ok({ removed: removed });
+            });
+        });
+    }
+
+    /** limits() - 当前阈值 */
+    function limits() { return CORE.ok(LIMITS); }
 
     /* =================================================================
      * 12. Public handles
@@ -1117,6 +1211,9 @@
     Storage.dispose = dispose;
     Storage.info = info;
     Storage.usage = usage;
+    Storage.pressure = pressure;
+    Storage.gc = gc;
+    Storage.limits = limits;
     Storage.ensureFactory = ensureFactory;
 
     /* Test/diagnostics only: raw browser handles are NEVER exported to

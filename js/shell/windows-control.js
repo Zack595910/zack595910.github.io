@@ -626,6 +626,70 @@
             { text: '1280 × 720', w: 130, onClick: function () { if (resSvc) { resSvc.setMode('1280x720'); setName('已设为 1280 × 720'); } } },
             { text: '1024 × 768', w: 130, onClick: function () { if (resSvc) { resSvc.setMode('1024x768'); setName('已设为 1024 × 768'); } } }
         ], y);
+
+        /* ---- 自动缩放（界面缩放百分比） ---- */
+        y += 52;
+        sectionTitle(host, '自动缩放', pad);
+        var curScale = (info.scale || 1);
+        var scalePct = Math.round(curScale * 100);
+        var scaleLabel = new ui.controls.Label({
+            x: pad, y: y, width: 220, height: 18,
+            text: '当前缩放：' + scalePct + '%（自动适配窗口）'
+        });
+        host.addChild(scaleLabel);
+        y += 24;
+
+        function applyScale(pct) {
+            var s = pct / 100;
+            if (s < 0.5 || s > 3) { setName('缩放必须在 50% - 300% 之间'); return; }
+            var r = resSvc && resSvc.setScale ? resSvc.setScale(s) : null;
+            if (r && r.status === S.OK) {
+                scaleLabel.setText('当前缩放：' + pct + '%（自动适配窗口）');
+                setName('已设置界面缩放为 ' + pct + '%');
+            } else {
+                setName('缩放设置失败：' + (r && r.reason || ''));
+            }
+        }
+
+        /* 预设百分比按钮 */
+        buttonRow(host, [
+            { text: '50%', w: 64, onClick: function () { applyScale(50); } },
+            { text: '75%', w: 64, onClick: function () { applyScale(75); } },
+            { text: '100%', w: 64, onClick: function () { applyScale(100); } },
+            { text: '125%', w: 64, onClick: function () { applyScale(125); } },
+            { text: '150%', w: 64, onClick: function () { applyScale(150); } },
+            { text: '200%', w: 64, onClick: function () { applyScale(200); } }
+        ], y);
+        y += 38;
+
+        /* 自定义百分比输入 */
+        var editInput = new ui.controls.Edit({
+            x: pad, y: y, width: 90, height: 26,
+            value: String(scalePct), placeholder: '100'
+        });
+        host.addChild(editInput);
+        host.addChild(new ui.controls.Button({
+            x: pad + 100, y: y, width: 120, height: 26, text: '应用自定义缩放',
+            variant: 'primary',
+            onClick: function () {
+                var v = parseInt(String(editInput.getValue() || '100'), 10);
+                if (isNaN(v)) { setName('请输入数字'); return; }
+                applyScale(v);
+            }
+        }));
+        y += 40;
+
+        /* 自动缩放开关：随分辨率自适应 */
+        var autoUpd = new ui.controls.CheckBox({
+            x: pad, y: y, width: 320, height: 20,
+            text: '自动适配窗口（桌面图标随屏幕大小自动缩放）',
+            checked: true
+        });
+        host.addChild(autoUpd);
+        y += 28;
+        infoLines(host, [
+            ['提示', '缩放会影响整个桌面 UI 的显示比例']
+        ], y);
     };
 
  /* 5.4 日期时间 */
@@ -854,6 +918,40 @@
                 if (ba) { ba.signOut(); }
             } }
         ], y);
+
+        /* 创建新用户 —— 之前这里没有入口 */
+        sectionTitle(host, '创建新用户', pad);
+        var nameEdit = new ui.controls.Edit({
+            x: pad, y: y + 2, width: 180, height: 26, value: '',
+            placeholder: '用户名（2-24 字符，可中文）'
+        });
+        host.addChild(nameEdit);
+        var pwEdit = new ui.controls.Edit({
+            x: pad + 190, y: y + 2, width: 150, height: 26, value: '',
+            placeholder: '密码（至少 4 位）'
+        });
+        host.addChild(pwEdit);
+        host.addChild(new ui.controls.Button({
+            x: pad + 350, y: y + 2, width: 110, height: 26,
+            text: '创建用户', variant: 'primary',
+            onClick: function () {
+                var nm = String(nameEdit.getValue() || '').trim();
+                var pw = String(pwEdit.getValue() || '').trim();
+                if (!nm) { setName('请输入用户名'); return; }
+                if (pw.length < 4) { setName('密码至少 4 位'); return; }
+                Promise.resolve(us.createUser({ name: nm, password: pw, admin: false }))
+                    .then(function (r) {
+                        if (r && r.status === S.OK) {
+                            setName('已创建用户：' + nm);
+                            nameEdit.setValue('');
+                            pwEdit.setValue('');
+                            render();
+                        } else {
+                            setName('创建失败：' + ((r && r.reason) || ''));
+                        }
+                    });
+            }
+        }));
     };
 
  /* 5.13 程序 */

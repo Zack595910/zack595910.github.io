@@ -30,16 +30,16 @@
 
     /** 内置的候选打开方式（供设置界面下拉选择） */
     var HANDLERS = [
-        { id: 'editor',       name: '代码编辑器',  icon: '📝', exts: ['.txt', '.md', '.json', '.log', '.py', '.js', '.css', '.c', '.rf', '.sys', '.exc'] },
-        { id: 'code-studio',  name: '代码工坊',    icon: '💻', exts: ['.txt', '.md', '.py', '.rf', '.kd', '.exc'] },
-        { id: 'file-manager', name: '文件管理器',  icon: '📁', exts: ['*'] },
-        { id: 'python-shell', name: 'Python 终端', icon: '🐍', exts: ['.py'] },
-        { id: 'rf-runtime',   name: 'rf 运行时',   icon: '📜', exts: ['.rf'] },
-        { id: 'kd-runtime',   name: 'KD 运行时',   icon: '📦', exts: ['.kd', '.html'] },
-        { id: 'exc-runtime',  name: 'EXC 运行时',  icon: '⚙️', exts: ['.exc'] },
-        { id: 'sys-manager',  name: '系统脚本',    icon: '🛠️', exts: ['.sys'] },
-        { id: 'camera',       name: '图片查看',    icon: '📷', exts: ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'] },
-        { id: 'notepad',      name: '文本查看',    icon: '📄', exts: ['.txt', '.log', '.ini', '.cfg'] }
+        { id: 'editor',       name: '代码编辑器',  icon: 'editor', exts: ['.txt', '.md', '.json', '.log', '.py', '.js', '.css', '.c', '.rf', '.sys', '.exc'] },
+        { id: 'code-studio',  name: '代码工坊',    icon: 'code', exts: ['.txt', '.md', '.py', '.rf', '.kd', '.exc'] },
+        { id: 'file-manager', name: '文件管理器',  icon: 'folder', exts: ['*'] },
+        { id: 'python-shell', name: 'Python 终端', icon: 'python', exts: ['.py'] },
+        { id: 'rf-runtime',   name: 'rf 运行时',   icon: 'rf', exts: ['.rf'] },
+        { id: 'kd-runtime',   name: 'KD 运行时',   icon: 'package', exts: ['.kd', '.html'] },
+        { id: 'exc-runtime',  name: 'EXC 运行时',  icon: 'settings', exts: ['.exc'] },
+        { id: 'sys-manager',  name: '系统脚本',    icon: 'sys', exts: ['.sys'] },
+        { id: 'camera',       name: '图片查看',    icon: 'camera', exts: ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'] },
+        { id: 'notepad',      name: '文本查看',    icon: 'file', exts: ['.txt', '.log', '.ini', '.cfg'] }
     ];
 
     var MIME_BY_EXT = {
@@ -130,7 +130,7 @@
                 ext: k,
                 appId: appId,
                 appName: h ? h.name : appId,
-                appIcon: h ? h.icon : '❓',
+                appIcon: h ? h.icon : 'help',
                 mime: (MIME_BY_EXT[k] || 'application/octet-stream')
             });
         });

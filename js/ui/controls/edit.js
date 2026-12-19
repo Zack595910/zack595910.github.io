@@ -65,7 +65,9 @@
         this.multiline = s.multiline === true;
         this.readOnly = s.readOnly === true;
         this.placeholder = typeof s.placeholder === 'string' ? s.placeholder : '';
-        this.allowUnicode = s.allowUnicode === true;
+        /* 默认允许 Unicode：之前默认 false 会把中文全部过滤掉，
+         * 导致“输入框无法输入中文”的 bug。显式传 allowUnicode:false 才限制 ASCII。 */
+        this.allowUnicode = s.allowUnicode !== false;
         this.caret = this.value.length;
         this.selStart = this.caret;
         this.selEnd = this.caret;

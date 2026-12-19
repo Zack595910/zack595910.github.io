@@ -308,8 +308,79 @@
                     }
                 }
             }
+            /* 窗口按钮：右键菜单（还原/最大化/关闭） */
+            for (var i = 0; i < state.buttons.length; i++) {
+                var b = state.buttons[i];
+                if (inRect(cx, cy, { x: b.x, y: 0, w: b.w, h: state.height })) {
+                    var w0 = ui.Window.Get(b.id);
+                    if (w0.status === S.OK) { showWindowMenu(w0.value, ev.clientX, ev.clientY); }
+                    if (ev.preventDefault) { ev.preventDefault(); }
+                    return;
+                }
+            }
+            /* 开始按钮：右键 */
+            if (inRect(cx, cy, state.startRect)) {
+                if (ev.preventDefault) { ev.preventDefault(); }
+                return;
+            }
+            /* 任务栏空白处：任务管理器 / 设置 / 显示桌面 */
+            showDesktopMenu(ev.clientX, ev.clientY);
             if (ev.preventDefault) { ev.preventDefault(); }
         });
+    }
+
+    /** 窗口按钮右键菜单：还原 / 最大化 / 关闭 */
+    function showWindowMenu(win, sx, sy) {
+        if (!win) { return; }
+        var cm = ui.ContextMenu;
+        if (!cm) { return; }
+        var items = [];
+        if (win.minimized) {
+            items.push({ text: '还原', icon: 'restoreWin', onClick: function () { win.restore(); invalidate(); } });
+        } else {
+            items.push({ text: '最小化', icon: 'minimize', onClick: function () { win.minimize(); invalidate(); } });
+        }
+        items.push({
+            text: win.maximized ? '还原大小' : '最大化',
+            icon: win.maximized ? 'restoreWin' : 'maximize',
+            onClick: function () { if (win.toggleMaximize) { win.toggleMaximize(); } invalidate(); }
+        });
+        items.push({ separator: true });
+        items.push({
+            text: '关闭窗口', icon: 'close',
+            onClick: function () { try { win.destroy(); } catch (_) {} invalidate(); }
+        });
+        cm.Show({ x: sx, y: sy, items: items });
+    }
+
+    /** 任务栏空白处右键菜单 */
+    function showDesktopMenu(sx, sy) {
+        var cm = ui.ContextMenu;
+        if (!cm) { return; }
+        var items = [
+            { text: '任务管理器', icon: 'process', onClick: function () {
+                var tm = G.EznK.Apps && G.EznK.Apps.taskManager;
+                if (tm && tm.open) { tm.open(); }
+                else { var ar = G.EznK.Service && G.EznK.Service.appRegistry; if (ar) ar.launch('task-manager'); }
+            } },
+            { text: '控制面板', icon: 'settings', onClick: function () {
+                var cp = G.EznK.Apps && G.EznK.Apps.controlPanel;
+                if (cp && cp.open) { cp.open(); }
+            } },
+            { separator: true },
+            { text: '显示桌面', icon: 'window', onClick: function () {
+                var list = ui.Window.List().value;
+                var allMin = list.every(function (w) { return w.minimized; });
+                list.forEach(function (w) {
+                    if (allMin) { if (w.restore) { w.restore(); } }
+                    else if (!w.minimized) { w.minimize(); }
+                });
+                invalidate();
+            } },
+            { separator: true },
+            { text: '刷新任务栏', icon: 'refresh', onClick: function () { invalidate(); } }
+        ];
+        cm.Show({ x: sx, y: sy, items: items });
     }
 
  /** inRect(x, y, rect) 点是否落在矩形内 */

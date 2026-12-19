@@ -64,7 +64,9 @@
             return snap;
         }).then(function (snap) {
             if (o.includeFiles === false) { return CORE.ok(snap); }
-            return store.readdirTree('/Users/' + snap.meta.user).then(function (r) {
+            /* 全盘备份：之前只备份 /Users/<当前用户>，桌面之外的
+             * /Programs、/System、/Shared 等全都漏了。现在从 / 开始。 */
+            return store.readdirTree('/').then(function (r) {
                 if (r.status === S.OK) { snap.files = r.value; }
                 return CORE.ok(snap);
             });

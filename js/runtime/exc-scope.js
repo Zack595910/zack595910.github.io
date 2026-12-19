@@ -523,6 +523,172 @@
             stateProxy = rawState;
         }
 
+        /* =============================================================
+         * 9. FS —— 虚拟文件系统访问（走 Service.file / 内核 API）
+         *     .exc 应用读写 /tmp 等文件，不用再自己拼 API 调用
+         * ============================================================= */
+        function fsApi() {
+            return (G.EznK.Kernel && G.EznK.Kernel.SRM) || null;
+        }
+        /* =============================================================
+         * 9.1 文件隔离（沙箱）
+         * -------------------------------------------------------------
+         * EXC 应用只能访问自己的沙箱目录和 /Temp：
+         *   应用沙箱 = /Users/<当前用户>/Apps/<应用名>/
+         * 传入绝对路径时：
+         *   · 在沙箱或 /Temp 下 -> 允许
+         *   · /Users/<别人的用户名>/... -> 拒绝
+         *   · 相对路径 -> 基于沙箱根目录
+         * ============================================================= */
+        function currentUserName() {
+            try {
+                var u = G.EznK.Service && G.EznK.Service.user;
+                if (u && u.currentUser) {
+                    var r = u.currentUser();
+                    if (r && r.status === S.OK && r.value && r.value.name) { return r.value.name; }
+                }
+            } catch (_) {}
+            return 'User';
+        }
+        function sandboxRoot() {
+            return '/Users/' + currentUserName() + '/Apps/' + appName + '/';
+        }
+        /** resolveSandboxed(path) -> { ok, path } | { ok:false, reason } */
+        function resolveSandboxed(path) {
+            var raw = String(path === undefined || path === null ? '' : path);
+            /* 相对路径：挂到沙箱根 */
+            if (raw.charAt(0) !== '/') {
+                return { ok: true, path: sandboxRoot() + raw.replace(/^\.\/+/, '') };
+            }
+            var full = raw.replace(/\/+/g, '/');
+            var root = sandboxRoot();
+            /* 沙箱内 或 /Temp 允许 */
+            if (full.indexOf(root) === 0 || full === root.replace(/\/$/, '')) {
+                return { ok: true, path: full };
+            }
+            if (full === '/Temp' || full.indexOf('/Temp/') === 0) {
+                return { ok: true, path: full };
+            }
+            /* /Users/<other>/ 拒绝 */
+            var m = /^\/Users\/([^\/]+)(\/|$)/.exec(full);
+            if (m && m[1] !== currentUserName()) {
+                return { ok: false, reason: '拒绝访问其他用户的文件: ' + m[1] };
+            }
+            /* 其他系统目录只读放行（例如 /System/... 读配置） */
+            return { ok: true, path: full, readonly: true };
+        }
+        /** 把沙箱错误包装成 Promise.reject */
+        function sandboxReject(res) {
+            var e = fail(res.reason || '沙箱拒绝访问', S.EACCES);
+            return Promise.reject(e);
+        }
+
+        var FS = {
+            /** read(path) -> Promise<string> */
+            read: function (path) {
+                var sb = resolveSandboxed(path);
+                if (!sb.ok) { return sandboxReject(sb); }
+                var f = G.ezn32 && G.ezn32.api && G.ezn32.api.kernel;
+                if (!f) { return Promise.reject(fail('文件系统不可用')); }
+                return Promise.resolve(f.ReadFileText(sb.path)).then(function (r) {
+                    if (!r || r.status !== S.OK) { throw fail((r && r.reason) || '读取失败'); }
+                    return r.value;
+                });
+            },
+            /** write(path, text) -> Promise<boolean> */
+            write: function (path, text) {
+                var sb = resolveSandboxed(path);
+                if (!sb.ok) { return sandboxReject(sb); }
+                if (sb.readonly) { return sandboxReject({ reason: '只读文件系统，不能写入: ' + path }); }
+                var f = G.ezn32 && G.ezn32.api && G.ezn32.api.kernel;
+                if (!f) { return Promise.reject(fail('文件系统不可用')); }
+                return Promise.resolve(f.WriteFileText(sb.path, String(text === undefined ? '' : text))).then(function (r) {
+                    if (!r || r.status !== S.OK) { throw fail((r && r.reason) || '写入失败'); }
+                    return true;
+                });
+            },
+            /** list(path) -> Promise<{name,path,type}[]> */
+            list: function (path) {
+                var sb = resolveSandboxed(path);
+                if (!sb.ok) { return sandboxReject(sb); }
+                var f = G.ezn32 && G.ezn32.api && G.ezn32.api.kernel;
+                if (!f) { return Promise.reject(fail('文件系统不可用')); }
+                return Promise.resolve(f.FindFiles(sb.path)).then(function (r) {
+                    if (!r || r.status !== S.OK) { throw fail((r && r.reason) || '列目录失败'); }
+                    return (r.value || []).map(function (e) {
+                        return { name: e.name, path: e.path, type: e.type };
+                    });
+                });
+            },
+            /** exists(path) -> Promise<boolean> */
+            exists: function (path) {
+                var f = G.ezn32 && G.ezn32.api && G.ezn32.api.kernel;
+                if (!f) { return Promise.resolve(false); }
+                return Promise.resolve(f.GetFileAttributes ? f.GetFileAttributes(path) : null)
+                    .then(function (r) { return !!(r && r.status === S.OK); });
+            },
+            /** mkdir(path) -> Promise<boolean> */
+            mkdir: function (path) {
+                var sb = resolveSandboxed(path);
+                if (!sb.ok) { return sandboxReject(sb); }
+                if (sb.readonly) { return sandboxReject({ reason: '只读文件系统' }); }
+                var f = G.ezn32 && G.ezn32.api && G.ezn32.api.kernel;
+                if (!f) { return Promise.reject(fail('文件系统不可用')); }
+                return Promise.resolve(f.CreateDirectory(sb.path)).then(function (r) {
+                    if (!r || r.status !== S.OK) { throw fail((r && r.reason) || '创建目录失败'); }
+                    return true;
+                });
+            },
+            /** remove(path) -> Promise<boolean> */
+            remove: function (path) {
+                var sb = resolveSandboxed(path);
+                if (!sb.ok) { return sandboxReject(sb); }
+                if (sb.readonly) { return sandboxReject({ reason: '只读文件系统' }); }
+                var f = G.ezn32 && G.ezn32.api && G.ezn32.api.kernel;
+                if (!f) { return Promise.reject(fail('文件系统不可用')); }
+                return Promise.resolve(f.DeleteFile(sb.path)).then(function (r) {
+                    if (!r || r.status !== S.OK) { throw fail((r && r.reason) || '删除失败'); }
+                    return true;
+                });
+            }
+        };
+
+        /* =============================================================
+         * 10. Lan —— 局域网通道（BroadcastChannel，跨标签页聊天/传文件）
+         * ============================================================= */
+        var Lan = {
+            /** join(roomName, opts) -> { status } */
+            join: function (roomName, opts) {
+                var s = G.EznK.Service && G.EznK.Service.lan;
+                if (!s) { return { status: S.ENOSYS, reason: '局域网服务不可用' }; }
+                var r = s.open(roomName, opts || {});
+                /* 把 LAN 事件转发到 EXC 的回调 */
+                if (r.status === S.OK) {
+                    if (Lan._onMessage) { s.on('message', Lan._onMessage); }
+                    if (Lan._onFile) { s.on('file', Lan._onFile); }
+                }
+                return r;
+            },
+            leave: function () {
+                var s = G.EznK.Service && G.EznK.Service.lan;
+                if (s) { s.close(); }
+            },
+            send: function (text, opts) {
+                var s = G.EznK.Service && G.EznK.Service.lan;
+                return s ? s.send(text, opts) : Promise.reject(fail('局域网服务不可用'));
+            },
+            sendFile: function (name, b64) {
+                var s = G.EznK.Service && G.EznK.Service.lan;
+                return s ? s.sendFile(name, b64) : Promise.reject(fail('局域网服务不可用'));
+            },
+            onMessage: function (fn) { Lan._onMessage = fn; },
+            onFile: function (fn) { Lan._onFile = fn; },
+            nodes: function () {
+                var s = G.EznK.Service && G.EznK.Service.lan;
+                return s ? s.nodes() : [];
+            }
+        };
+
         return {
             appName: appName,
             win: win,
@@ -535,6 +701,9 @@
             Notify: Notify,
             Console: Console,
             Util: Util,
+            FS: FS,
+            Sandbox: { root: sandboxRoot, resolve: resolveSandboxed },
+            Lan: Lan,
             state: stateProxy,
             /* 窗口关闭时统一清理 */
             _dispose: function () {

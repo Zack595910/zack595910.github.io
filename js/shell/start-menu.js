@@ -350,7 +350,8 @@ RES.drawIcon(surface.dc, 'EZNT', 58, 12, 18);
 
         on('wheel', function (ev) {
             ev.preventDefault();
-            var delta = ev.deltaY > 0 ? 1 : 1;
+            /* deltaY > 0 向下滚 (scroll++), deltaY < 0 向上滚 (scroll--) */
+            var delta = ev.deltaY > 0 ? 1 : (ev.deltaY < 0 ? -1 : 0);
             var listTop = HEADER_H + 6;
             var listBottom = el.getBoundingClientRect().height - FOOTER_H;
             var visibleRows = Math.max(1, Math.floor((listBottom - listTop) / ROW_H));

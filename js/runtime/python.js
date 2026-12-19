@@ -390,7 +390,7 @@
             createWindow: function (id, title, w, h) {
                 var created = G.ezn32.ui.Window.Create({
                     id: id, title: String(title), width: w | 0 || 400, height: h | 0 || 300,
-                    icon: '[P]', ecosystem: 'script', className: 'python-tk'
+                    icon: 'python', ecosystem: 'script', className: 'python-tk'
                 });
                 return created.status === S.OK ? id : null;
             },

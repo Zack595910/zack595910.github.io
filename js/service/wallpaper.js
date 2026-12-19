@@ -112,6 +112,12 @@
 
     /** apply() - 把当前配置渲染到桌面 */
     function apply() {
+        /* 通知桌面重绘：桌面 canvas 需要根据壁纸模式决定是否清透明 */
+        try {
+            if (G.ezn32 && G.ezn32.ui && G.ezn32.ui.Desktop && G.ezn32.ui.Desktop.invalidate) {
+                G.ezn32.ui.Desktop.invalidate();
+            }
+        } catch (_) {}
         var el = ensureOverlay();
         if (!el) { return CORE.fail(S.ENOENT, { reason: '找不到桌面容器' }); }
 

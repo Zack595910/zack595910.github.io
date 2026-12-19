@@ -810,8 +810,12 @@
             }
         });
         this.active = true;
+        /* 用全局递增序号做 zIndex：之前用 10 + 窗口数 + 1，所有窗口拿到的是
+         * 同一个值（窗口数不变），点哪个窗口"置顶"都不生效。 */
+        if (!CtlWindow._zSeq) { CtlWindow._zSeq = 100; }
+        CtlWindow._zSeq += 1;
         if (this.surface) {
-            this.surface.element.style.zIndex = String(10 + ids.length + 1);
+            this.surface.element.style.zIndex = String(CtlWindow._zSeq);
         }
         if (this.api) { USER.ActivateWindow(this.id); }
         if (this.surface) { this.surface.invalidate(); }

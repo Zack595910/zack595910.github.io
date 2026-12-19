@@ -366,7 +366,12 @@
         treeview: 'TreeView',
         menu: 'Menu',
         statusbar: 'StatusBar',
-        scrollbar: 'ScrollBar'
+        scrollbar: 'ScrollBar',
+        /* 扩展控件（由 js/runtime/exc-widgets.js 提供） */
+        progress: 'Progress',
+        output: 'Output',
+        scroll: 'Scroll',
+        tabs: 'Tabs'
     };
 
     function prop(props, key, dflt) {
@@ -837,6 +842,10 @@
             Notify: Notify,
             Console: Console2,
             Util: Util,
+            FS: FS,
+            Lan: Lan,
+            Widgets: Widgets,
+            Theme: Theme,
             state: stateObj,
             app: { name: appName, version: appVersion },
             window: win,
@@ -844,11 +853,29 @@
         };
 
         /* 所有 JS 代码块共用的参数名（顺序必须一致） */
+        var FS = runtime ? runtime.FS : null;
+        var Lan = runtime ? runtime.Lan : null;
+        var Widgets = G.EznK.Runtime && G.EznK.Runtime.excWidgets ? G.EznK.Runtime.excWidgets : null;
+        var Theme = {
+            get: function () {
+                var r = G.ezn32.ui.res;
+                if (!r) { return {}; }
+                return r.theme().value;
+            },
+            accent: function (color) {
+                var th = G.ezn32.Service && G.ezn32.Service.theme;
+                if (th && th.setAccent) { return th.setAccent(color); }
+                return null;
+            }
+        };
+
         var JS_PARAMS = ['Ezn32UI', 'Ezn32', 'SRM', 'Net', 'Timer', 'Store',
                          'Dialog', 'Clipboard', 'Notify', 'Console', 'Util',
+                         'FS', 'Lan', 'Widgets', 'Theme',
                          'state', 'app', 'controls', 'window'];
         var JS_ARGS = [Ezn32UI, G.ezn32, G.EznK.Kernel.SRM, Net, Timer, Store,
                        Dialog, Clipboard, Notify, Console2, Util,
+                       FS, Lan, Widgets, Theme,
                        stateObj, Scope.app, ctx.controls, win];
 
         /** runJsBlock(src) - 在统一作用域里执行一段 JS */

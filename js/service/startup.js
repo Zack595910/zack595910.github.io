@@ -104,7 +104,7 @@
             id: id,
             kind: kind,
             name: s.name || s.target,
-            icon: s.icon || (kind === 'app' ? '📦' : '📜'),
+            icon: s.icon || (kind === 'app' ? 'package' : 'rf'),
             target: s.target,
             args: s.args || null,
             delayMs: Math.max(0, Number(s.delayMs) || 0),

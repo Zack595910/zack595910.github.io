@@ -50,6 +50,8 @@
         hovered: -1,
         dragging: null,
         marquee: null,
+        /* 多选：selected 是单个索引（兼容旧调用），selectedSet 是集合 */
+        selectedSet: Object.create(null),
         created: false,
         onOpen: null,
         onContext: null
@@ -480,16 +482,46 @@
 
     function paint(surface) {
         var t = RES.theme().value;
-        /* wallpaper */
-        var ctx = surface.dc.ctx;
-        if (ctx && ctx.createLinearGradient) {
-            var g = ctx.createLinearGradient(0, 0, surface.width, surface.height);
-            g.addColorStop(0, t.desktopGradientStart || t.desktop);
-            g.addColorStop(1, t.desktopGradientEnd || t.desktop);
-            ctx.fillStyle = g;
-            ctx.fillRect(0, 0, surface.width, surface.height);
-        } else {
-            GDI.FillRect(surface.dc, 0, 0, surface.width, surface.height, t.desktop);
+        /* 壁纸层（#eznt-wallpaper，z-index:0）在桌面 canvas（z-index:1）下面。
+         * 桌面 canvas 之前每次重绘都把整个区域填满渐变，把壁纸完全盖住了 ——
+         * 这就是"个性化里选颜色/图片/视频都没反应"的根因。
+         * 这里先问壁纸服务：有内容时把 canvas 清成透明让壁纸透出来。 */
+        var wall = G.EznK.Service && G.EznK.Service.wallpaper;
+        var wallActive = false;
+        if (wall && typeof wall.getConfig === 'function') {
+            try {
+                var wc = wall.getConfig().value;
+                wallActive = !!(wc && (wc.mode === 'image' || wc.mode === 'video') && wc.hasData);
+                /* 纯色模式：直接让桌面自己画那个颜色 */
+                if (wc && wc.mode === 'color' && wc.color) {
+                    surface.dc.ctx.fillStyle = wc.color;
+                    surface.dc.ctx.fillRect(0, 0, surface.width, surface.height);
+                    wallActive = true;
+                }
+            } catch (_) {}
+        }
+        if (!wallActive) {
+            var ctx = surface.dc.ctx;
+            if (ctx && ctx.createLinearGradient) {
+                var g = ctx.createLinearGradient(0, 0, surface.width, surface.height);
+                g.addColorStop(0, t.desktopGradientStart || t.desktop);
+                g.addColorStop(1, t.desktopGradientEnd || t.desktop);
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, surface.width, surface.height);
+            } else {
+                GDI.FillRect(surface.dc, 0, 0, surface.width, surface.height, t.desktop);
+            }
+        } else if (wall && typeof wall.getConfig === 'function') {
+            try {
+                var wc2 = wall.getConfig().value;
+                if (wc2 && wc2.mode === 'color' && wc2.color) {
+                    surface.dc.ctx.fillStyle = wc2.color;
+                    surface.dc.ctx.fillRect(0, 0, surface.width, surface.height);
+                } else {
+                    /* 图片/视频：清透明，露出下面的壁纸层 */
+                    surface.dc.ctx.clearRect(0, 0, surface.width, surface.height);
+                }
+            } catch (_) {}
         }
 
         /* icons —— 按 state.scale 缩放（小屏自动变小，避免重叠/越界） */
@@ -500,7 +532,7 @@
 
         for (var i = 0; i < state.icons.length; i++) {
             var ic = state.icons[i];
-            var sel = i === state.selected;
+            var sel = (i === state.selected) || !!state.selectedSet[ic.id];
             var hover = i === state.hovered;
 
             var boxH = iconSize + 42;
@@ -564,6 +596,64 @@
      * 4. Hit testing
      * ============================================================== */
 
+    /** 框选框内的所有图标加入多选集合 */
+    function applyMarqueeSelection() {
+        var m = state.marquee;
+        if (!m) { return; }
+        var x0 = Math.min(m.x0, m.x1), x1 = Math.max(m.x0, m.x1);
+        var y0 = Math.min(m.y0, m.y1), y1 = Math.max(m.y0, m.y1);
+        var labelW = RES.METRICS.desktopIconLabelWidth;
+        var iconSize = RES.METRICS.iconSize;
+        var set = Object.create(null);
+        for (var i = 0; i < state.icons.length; i++) {
+            var ic = state.icons[i];
+            var ix0 = ic.x - 4, ix1 = ic.x + labelW + 4;
+            var iy0 = ic.y - 4, iy1 = ic.y + iconSize + 42;
+            if (ix1 >= x0 && ix0 <= x1 && iy1 >= y0 && iy0 <= y1) {
+                set[ic.id] = true;
+            }
+        }
+        state.selectedSet = set;
+    }
+
+    /** 拖到文件夹：调用内核 MoveFile 移动 */
+    function moveIconsToFolder(drag, icon, folder) {
+        var API = G.ezn32 && G.ezn32.api && G.ezn32.api.kernel;
+        if (!API || !API.MoveFile) { return; }
+        try {
+            var dst = (folder.path || '').replace(/\/+$/, '') + '/' + icon.name;
+            var r = API.MoveFile(icon.path, dst);
+            if (r && r.status === 0) {
+                emit('desktop:fileMoved', { from: icon.path, to: dst });
+                if (typeof state.onRefresh === 'function') { state.onRefresh(); }
+            }
+        } catch (_) {}
+    }
+
+    /** 拖到窗口：触发 window:dropFile 事件 */
+    function emitWindowDrop(drag, icon, ev) {
+        if (!ev) { return false; }
+        var W = G.ezn32 && G.ezn32.ui && G.ezn32.ui.Window;
+        if (!W) { return false; }
+        try {
+            var list = W.List().value;
+            for (var i = 0; i < list.length; i++) {
+                var w = list[i];
+                if (!w.surface || !w.surface.element) { continue; }
+                var r = w.surface.element.getBoundingClientRect();
+                if (ev.clientX >= r.left && ev.clientX <= r.right &&
+                    ev.clientY >= r.top && ev.clientY <= r.bottom) {
+                    var payload = { path: icon.path, name: icon.name, type: icon.type, windowId: w.id };
+                    var srmK = G.EznK.Kernel && G.EznK.Kernel.SRM;
+                    if (srmK && srmK.emit) { srmK.emit('window:dropFile', payload); }
+                    if (typeof w.onDropFile === 'function') { w.onDropFile(payload); }
+                    return true;
+                }
+            }
+        } catch (_) {}
+        return false;
+    }
+
     function iconAt(x, y) {
         var iconSize = RES.METRICS.iconSize;
         var labelW = RES.METRICS.desktopIconLabelWidth;
@@ -595,9 +685,28 @@
             var idx = iconAt(x, y);
             if (idx >= 0) {
                 state.selected = idx;
-                state.dragging = { index: idx, ox: x - state.icons[idx].x, oy: y - state.icons[idx].y, moved: false };
+                /* 如果这个图标已在多选集合里，保持多选（允许整体拖动） */
+                if (!state.selectedSet[state.icons[idx].id]) {
+                    state.selectedSet = Object.create(null);
+                }
+                state.selectedSet[state.icons[idx].id] = true;
+                /* 拖拽时记录所有选中图标的初始位置 */
+                var drags = [];
+                for (var k = 0; k < state.icons.length; k++) {
+                    if (state.selectedSet[state.icons[k].id]) {
+                        drags.push({ index: k, sx: state.icons[k].x, sy: state.icons[k].y });
+                    }
+                }
+                state.dragging = {
+                    index: idx,
+                    ox: x - state.icons[idx].x,
+                    oy: y - state.icons[idx].y,
+                    moved: false,
+                    group: drags
+                };
             } else {
                 state.selected = -1;
+                state.selectedSet = Object.create(null);
                 state.marquee = { x0: x, y0: y, x1: x, y1: y };
             }
             invalidate();
@@ -610,8 +719,20 @@
             if (state.dragging) {
                 var ic = state.icons[state.dragging.index];
                 if (ic) {
-                    ic.x = Math.max(0, x - state.dragging.ox);
-                    ic.y = Math.max(0, y - state.dragging.oy);
+                    var dx = x - state.dragging.ox - ic.x;
+                    var dy = y - state.dragging.oy - ic.y;
+                    /* 整组一起移动 */
+                    var grp = state.dragging.group || [];
+                    for (var g = 0; g < grp.length; g++) {
+                        var gg = grp[g];
+                        if (gg.index === state.dragging.index) { continue; }
+                        var gic = state.icons[gg.index];
+                        if (!gic) { continue; }
+                        gic.x = Math.max(0, gic.x + dx);
+                        gic.y = Math.max(0, gic.y + dy);
+                    }
+                    ic.x = Math.max(0, ic.x + dx);
+                    ic.y = Math.max(0, ic.y + dy);
                     state.dragging.moved = true;
                     invalidate();
                 }
@@ -620,6 +741,8 @@
             if (state.marquee) {
                 state.marquee.x1 = x;
                 state.marquee.y1 = y;
+                /* 实时框选高亮 */
+                applyMarqueeSelection();
                 invalidate();
                 return;
             }
@@ -630,9 +753,28 @@
             }
         });
 
-        on('mouseup', function () {
+        on('mouseup', function (ev) {
             if (state.dragging) {
+                var drag = state.dragging;
                 state.dragging = null;
+                if (drag.moved && ev) {
+                    var rect = el.getBoundingClientRect();
+                    var mx = ev.clientX - rect.left;
+                    var my = ev.clientY - rect.top;
+                    /* 落点：文件夹图标？ */
+                    var dropIdx = iconAt(mx, my);
+                    if (dropIdx >= 0 && dropIdx !== drag.index) {
+                        var target = state.icons[dropIdx];
+                        if (target && target.type === 'dir' && target.path) {
+                            moveIconsToFolder(drag, state.icons[drag.index], target);
+                            invalidate();
+                            return;
+                        }
+                    }
+                    /* 落点：某个窗口？交给窗口系统处理（drag:drop 事件） */
+                    var handled = emitWindowDrop(drag, state.icons[drag.index], ev);
+                    if (handled) { invalidate(); return; }
+                }
                 emit('desktop:iconMoved', { positions: IconPositions() });
             }
             if (state.marquee) {
@@ -664,14 +806,16 @@
     function openIcon(index) {
         var ic = state.icons[index];
         if (!ic) { return CORE.fail(S.ENOENT, { reason: 'no icon at index' }); }
-        /* 二选一，不能都执行：
-         *   · 有 appId 的系统图标 -> 只启动应用
+        /* 严格的"二选一"，绝不能两个都调：
+         *   · 有 appId 的系统图标 -> 只启动应用（走 onOpen 或 LaunchApplication 之一）
          *   · 用户文件（有 path）  -> 只交给外壳按关联打开
-         * 之前先调 onOpen 再判 appId，其中 onOpen 内部已经会打开文件，
-         * 于是同一次双击打开了两个窗口（一个空白、一个有内容）。 */
+         * 之前 appId 分支同时调了 state.onOpen(ic) 和 SHELL.LaunchApplication，
+         * 而外壳的 onOpen 内部也会 reg.launch(appId) —— 同一次双击打开两个
+         * 编辑器窗口（第一个空白、第二个正常）。 */
         if (ic.appId) {
+            /* 优先后壳（它知道应用属于哪个类别/是否 hidden） */
             if (state.onOpen) {
-                try { state.onOpen(ic); } catch (_) { /* ignore */ }
+                try { return state.onOpen(ic); } catch (_) { /* 落到兜底 */ }
             }
             return SHELL.LaunchApplication(ic.appId);
         }
@@ -696,6 +840,14 @@
     function Get() { return state.surface; }
     function IsCreated() { return state.created; }
     function Selected() { return state.selected >= 0 ? state.icons[state.selected] : null; }
+    /** SelectedSet() - 返回多选集合里的图标数组 */
+    function SelectedSet() {
+        var out = [];
+        for (var i = 0; i < state.icons.length; i++) {
+            if (state.selectedSet[state.icons[i].id]) { out.push(state.icons[i]); }
+        }
+        return out;
+    }
 
     function Resize() {
         if (!state.surface) { return CORE.fail(S.ENOENT, { reason: 'desktop not created' }); }
@@ -733,6 +885,7 @@
     D.SetSystemIcons = SetSystemIcons;
     D.SurfaceElement = SurfaceElement;
     D.Selected = Selected;
+    D.SelectedSet = SelectedSet;
     D.Get = Get;
     D.IsCreated = IsCreated;
     D.Resize = Resize;

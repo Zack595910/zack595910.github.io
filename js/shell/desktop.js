@@ -356,6 +356,23 @@
      * 6. 右键菜单
      * ============================================================== */
 
+    /** 安装到系统：把 .exc / .kd 文件注册为系统应用 */
+    function installToSystem(icon) {
+        var inst = G.EznK.Service && G.EznK.Service.appInstaller;
+        var path = icon.path;
+        if (!inst || !path) { return; }
+        var name = String(icon.name || '').replace(/\.(exc|kd)$/i, '');
+        Promise.resolve(inst.install({ name: name, sourcePath: path, autoStart: false }))
+            .then(function (r) {
+                var nc = G.EznK.Shell && G.EznK.Shell.notifications;
+                if (r && r.status === 0) {
+                    if (nc) { nc.push({ title: '安装到系统', text: '已安装应用：' + name, level: 'info', timeout: 3000 }); }
+                } else {
+                    if (nc) { nc.push({ title: '安装失败', text: String((r && r.reason) || '未知错误'), level: 'error', timeout: 3000 }); }
+                }
+            });
+    }
+
     function showContextMenu(payload) {
         var items = [];
         var icon = payload && payload.icon;
@@ -385,6 +402,15 @@
                     text: '删除', icon: 'trash',
                     onClick: function () { deleteIcon(icon); }
                 });
+                /* .exc / .kd 文件：安装到系统（打包成应用并注册到开始菜单） */
+                var nm = String(icon.name || icon.text || '');
+                if (/\.(exc|kd)$/i.test(nm)) {
+                    items.push({ separator: true });
+                    items.push({
+                        text: '安装到系统', icon: 'package',
+                        onClick: function () { installToSystem(icon); }
+                    });
+                }
                 items.push({ separator: true });
                 items.push({
                     text: '属性', icon: 'info',

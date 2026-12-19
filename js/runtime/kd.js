@@ -57,6 +57,43 @@
     function makeBridge(appName, frameWin) {
         function nc() { return G.EznK.Shell && G.EznK.Shell.notifications; }
 
+        /* =============================================================
+         * KD 文件隔离（沙箱）
+         * -------------------------------------------------------------
+         * KD 应用通过桥接读写文件，之前完全没有限制 —— 能读别人的
+         * 桌面、能改系统文件。现在限制到它自己的沙箱：
+         *   /Users/<当前用户>/Apps/<应用名>/
+         * 相对路径自动挂到沙箱根；越权访问返回 null / false。
+         * ============================================================= */
+        function kdCurrentUser() {
+            try {
+                var u = G.EznK.Service && G.EznK.Service.user;
+                if (u && u.currentUser) {
+                    var r = u.currentUser();
+                    if (r && r.status === S.OK && r.value && r.value.name) { return r.value.name; }
+                }
+            } catch (_) {}
+            return 'User';
+        }
+        function kdRoot() {
+            return '/Users/' + kdCurrentUser() + '/Apps/' + (appName || 'KD App') + '/';
+        }
+        function kdResolve(path) {
+            var raw = String(path === undefined || path === null ? '' : path);
+            var full;
+            if (raw.charAt(0) !== '/') {
+                full = kdRoot() + raw.replace(/^\.\/+/, '');
+            } else {
+                full = raw.replace(/\/+/g, '/');
+            }
+            var root = kdRoot();
+            if (full === root.replace(/\/$/, '') || full.indexOf(root) === 0) {
+                return full;
+            }
+            if (full === '/Temp' || full.indexOf('/Temp/') === 0) { return full; }
+            return null;   /* 越权 */
+        }
+
         var bridge = {
             /* ---------------- legacy print / toast ---------------- */
             shellPrint: function (text, cls) {
@@ -73,28 +110,34 @@
 
             /* ---------------- file access (sandboxed) ---------------- */
             readFile: function (path) {
-                /* The bridge is synchronous from the iframe's point of view:
-                 * KD apps were written against a sync VirtualFS. We serve it
-                 * from the storage sync mirror, which is always warm. */
+                /* 沙箱：只能读自己的应用目录（或 /Temp） */
+                var sp = kdResolve(path);
+                if (!sp) { return null; }
                 var st = G.EznK.Platform.Storage;
-                var r = st.readSync(path);
+                var r = st.readSync(sp);
                 return r.status === S.OK ? r.value : null;
             },
             writeFile: function (path, content) {
+                var sp = kdResolve(path);
+                if (!sp) { return false; }
                 var st = G.EznK.Platform.Storage;
-                var r = st.writeSync(path, content);
+                var r = st.writeSync(sp, content);
                 return r.status === S.OK;
             },
             deleteFile: function (path) {
+                var sp = kdResolve(path);
+                if (!sp) { return false; }
                 var st = G.EznK.Platform.Storage;
-                K.DeleteFile(path);
+                K.DeleteFile(sp);
                 return true;
             },
             listFiles: function () {
+                /* 只列出自己的沙箱目录 */
                 var st = G.EznK.Platform.Storage;
-                var r = st.listSync('/');
+                var r = st.listSync(kdRoot());
                 return r.status === S.OK ? r.value : [];
             },
+            getSandboxRoot: function () { return kdRoot(); },
 
             /* ---------------- app store helpers ---------------- */
             installKDApp: function (name, content) {
@@ -108,7 +151,7 @@
             openWindow: function (title, w, h) {
                 var svc = G.EznK.Service && G.EznK.Service.window;
                 var r = svc
-                    ? svc.open({ title: String(title), width: w | 0 || 480, height: h | 0 || 360, icon: '[K]', ecosystem: 'kd' })
+                    ? svc.open({ title: String(title), width: w | 0 || 480, height: h | 0 || 360, icon: 'kd', ecosystem: 'kd' })
                     : ui.Window.Create({ title: String(title), width: w | 0 || 480, height: h | 0 || 360, ecosystem: 'kd' });
                 return r.status === S.OK ? r.value.id : null;
             },
@@ -337,7 +380,7 @@
             ? svc.open({
                 title: appName || 'KD Application',
                 width: o.width || 640, height: o.height || 480,
-                icon: '📦', ecosystem: 'kd',
+                icon: 'package', ecosystem: 'kd',
                 singleInstance: false
             })
             : ui.Window.Create({ title: appName || 'KD Application',
@@ -508,7 +551,7 @@
         /* register in the app registry so the Start menu sees it */
         var reg = G.EznK.Service && G.EznK.Service.appRegistry;
         if (reg) {
-            reg.register({ id: 'kd:' + name, name: name, icon: '[K]', category: 'kd', exts: ['.kd'] });
+            reg.register({ id: 'kd:' + name, name: name, icon: 'kd', category: 'kd', exts: ['.kd'] });
         }
         var srm = G.EznK.Kernel.SRM;
         if (srm) { srm.emit('kd:installed', { name: name }); }

@@ -47,7 +47,7 @@
         var entry = {
             id: spec.id, hidden: spec.hidden === true,
             name: spec.name || spec.id,
-            icon: spec.icon || '[A]',
+            icon: spec.icon || 'package',
             category: spec.category || 'other',
             exts: Array.isArray(spec.exts) ? spec.exts.slice(0) : [],
             entry: spec.entry || null,

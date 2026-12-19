@@ -1,20 +1,20 @@
 /* =====================================================================
- * EZNT - 生态系统原生技术
+ * EZNT 生态系统原生技术
  * EznK 架构 | L5 服务层
  *
  *   文件 : js/service/tray.js
  *   模块 : EznK.Service.tray
  *   层级 : L5 服务层
  *
- * ---------------------------------------------------------------------
+ * 
  * 系统托盘
- * ---------------------------------------------------------------------
- *   · 应用可以把窗口"收进托盘"，而不是单纯最小化到任务栏
- *   · 每个托盘项：{ id, name, icon, windowId, tooltip, onClick }
- *   · 任务栏左侧托盘区绘制图标，点击时还原窗口 / 调用 onClick
- *   · 右键托盘项：显示窗口 / 隐藏窗口 / 关闭
+ * 
+ * · 应用可以把窗口"收进托盘"而不是单纯最小化到任务栏
+ * · 每个托盘项{ id, name, icon, windowId, tooltip, onClick }
+ * · 任务栏左侧托盘区绘制图标点击时还原窗口 / 调用 onClick
+ * · 右键托盘项显示窗口 / 隐藏窗口 / 关闭
  *
- *   窗口级 API：
+ * 窗口级 API
  *     tray.minimizeToTray(win, opts)   收进托盘
  *     tray.restoreFromTray(id)          还原
  *     tray.remove(id)                   移除托盘图标
@@ -44,11 +44,11 @@
      * 1. 托盘项管理
      * ============================================================== */
 
-    /** list() -> { status, value: item[] } */
+ /** list() > { status, value: item[] } */
     function list() { return CORE.ok(items.slice(0)); }
 
     /**
-     * add(spec) -> { status, value: item }
+ * add(spec) > { status, value: item }
      *   spec: { id?, name, icon?, windowId?, tooltip?, onClick? }
      */
     function add(spec) {
@@ -63,7 +63,7 @@
         var item = {
             id: id,
             name: s.name,
-            icon: s.icon || '📦',
+            icon: s.icon || 'package',
             windowId: s.windowId || null,
             tooltip: s.tooltip || s.name,
             onClick: typeof s.onClick === 'function' ? s.onClick : null,
@@ -76,7 +76,7 @@
         return CORE.ok(item);
     }
 
-    /** remove(id) -> { status } */
+ /** remove(id) > { status } */
     function remove(id) {
         var before = items.length;
         items = items.filter(function (it) { return it.id !== id; });
@@ -87,13 +87,13 @@
         return CORE.ok(true);
     }
 
-    /** get(id) -> { status, value: item | null } */
+ /** get(id) > { status, value: item | null } */
     function get(id) {
         var found = items.filter(function (it) { return it.id === id; })[0] || null;
         return CORE.ok(found);
     }
 
-    /** clear() - 清空托盘 */
+ /** clear() 清空托盘 */
     function clear() {
         items = [];
         invalidate();
@@ -105,8 +105,8 @@
      * ============================================================== */
 
     /**
-     * minimizeToTray(win, opts) -> { status, value: item }
-     *   把窗口收进托盘：隐藏窗口 + 加一个托盘图标。
+ * minimizeToTray(win, opts) > { status, value: item }
+ * 把窗口收进托盘隐藏窗口 + 加一个托盘图标。
      */
     function minimizeToTray(win, opts) {
         if (!win || win.destroyed) {
@@ -118,7 +118,7 @@
         var existing = items.filter(function (it) { return it.id === id; })[0];
         if (existing) { existing.hidden = true; }
 
-        /* 隐藏窗口（不走 minimize，否则任务栏也留按钮） */
+ /* 隐藏窗口不走 minimize否则任务栏也留按钮 */
         try {
             if (typeof win.hide === 'function') { win.hide(); }
             else {
@@ -134,7 +134,7 @@
         var added = add({
             id: id,
             name: o.name || win.title || '应用',
-            icon: o.icon || win.icon || '📦',
+            icon: o.icon || win.icon || 'package',
             windowId: win.id,
             tooltip: o.tooltip || (win.title || '应用'),
             onClick: function () { restoreFromTray(id); }
@@ -146,7 +146,7 @@
         return added;
     }
 
-    /** restoreFromTray(trayId) -> { status } */
+ /** restoreFromTray(trayId) > { status } */
     function restoreFromTray(trayId) {
         var it = items.filter(function (x) { return x.id === trayId; })[0];
         if (!it) { return CORE.fail(S.ENOENT, { reason: '找不到托盘项: ' + trayId }); }
@@ -167,7 +167,7 @@
                     win.activate();
                 } catch (_) {}
             } else {
-                /* 窗口已不存在 -> 移除托盘项 */
+ /* 窗口已不存在 > 移除托盘项 */
                 remove(trayId);
                 return CORE.ok(false);
             }
@@ -181,11 +181,11 @@
         return CORE.ok(true);
     }
 
-    /** activate(trayId) - 点击托盘项（供任务栏调用） */
+ /** activate(trayId) 点击托盘项供任务栏调用 */
     function activate(trayId) { return restoreFromTray(trayId); }
 
     /**
-     * showMenu(trayId, x, y) - 右键托盘项的菜单
+ * showMenu(trayId, x, y) 右键托盘项的菜单
      *   显示窗口 / 隐藏窗口 / 关闭应用
      */
     function showMenu(trayId, x, y) {
@@ -201,11 +201,11 @@
         }
 
         var menu = [
-            { text: '显示 ' + it.name, icon: '🔍', onClick: function () { restoreFromTray(trayId); } }
+            { text: '显示 ' + it.name, icon: 'search', onClick: function () { restoreFromTray(trayId); } }
         ];
         if (win) {
             menu.push({
-                text: '关闭', icon: '✕',
+                text: '关闭', icon: 'close',
                 onClick: function () {
                     try { win.destroy(); } catch (_) {}
                     remove(trayId);
@@ -214,7 +214,7 @@
         }
         menu.push({ separator: true });
         menu.push({
-            text: '退出托盘', icon: '⏏️',
+            text: '退出托盘', icon: '',
             onClick: function () {
                 if (win) { try { win.destroy(); } catch (_) {} }
                 remove(trayId);
@@ -225,16 +225,16 @@
     }
 
     /* =================================================================
-     * 3. 绘制辅助（任务栏调用）
+ * 3. 绘制辅助任务栏调用
      * ============================================================== */
 
-    /** iconRect(i, startX, size) - 第 i 个托盘图标的矩形 */
+ /** iconRect(i, startX, size) 第 i 个托盘图标的矩形 */
     function iconRect(i, startX, size) {
         var sz = size || 22;
         return { x: startX + i * (sz + 6), y: (40 - sz) / 2, w: sz, h: sz };
     }
 
-    /** totalWidth(size) - 整个托盘区需要的宽度 */
+ /** totalWidth(size) 整个托盘区需要的宽度 */
     function totalWidth(size) {
         var sz = size || 22;
         return items.length ? (items.length * (sz + 6)) : 0;

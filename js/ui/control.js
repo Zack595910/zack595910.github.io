@@ -414,9 +414,12 @@
         var absY = prevOrigin.y + (this.y || 0);
 
         /* clipChildren：子控件不得画到父控件边界之外。
-         * 必须在 SetOrigin 之前裁剪 —— ClipRect 内部按当前原点换算。 */
+         * ClipRect 内部会把坐标加上当前 dc.origin（等于 prevOrigin），
+         * 所以这里必须传相对当前 origin 的 this.x/this.y。
+         * 之前传 absX/absY 会让 origin 被加两次，裁剪区整体错位，
+         * 导致日志框、输出框的内容被全部裁掉（表现为全黑）。 */
         if (this.clipChildren) {
-            GDI.ClipRect(dc, absX, absY, this.width, this.height);
+            GDI.ClipRect(dc, (this.x || 0), (this.y || 0), this.width, this.height);
         }
 
         GDI.SetOrigin(dc, absX, absY);
