@@ -21,7 +21,7 @@
     var ui = ezn32.ui;
     var mediaApi = G.EznK.Platform.Media;
 
-    var APP = { id: 'device-manager', displayName: '设备管理器', icon: '[V]', width: 620, height: 440 };
+    var APP = { id: 'device-manager', displayName: '设备管理器', icon: 'computer', width: 620, height: 440 };
     var state = { win: null, table: null, status: null, devices: { video: [], audioIn: [], audioOut: [] } };
 
     function rows() {

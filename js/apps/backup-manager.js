@@ -19,7 +19,7 @@
     var S = CORE.STATUS;
     var ui = ezn32.ui;
 
-    var APP = { id: 'backup-manager', displayName: '系统备份', icon: '[B]', width: 700, height: 500 };
+    var APP = { id: 'backup-manager', displayName: '系统备份', icon: 'backup', width: 700, height: 500 };
     var state = { win: null, table: null, status: null, mode: 'backups', items: [] };
 
     function svc() { return G.EznK.Service && G.EznK.Service.backup; }

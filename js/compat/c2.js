@@ -78,7 +78,7 @@
         var reg = G.EznK.Service && G.EznK.Service.appRegistry;
         if (reg) {
             reg.register({
-                id: 'c2-runtime', name: 'C2 Runtime', icon: '[2]',
+                id: 'c2-runtime', name: 'C2 Runtime', icon: 'code',
                 category: 'compat', exts: [EXT], builtin: true,
                 description: 'C2 compatibility programs (optional)'
             });

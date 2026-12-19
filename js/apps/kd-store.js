@@ -21,7 +21,7 @@
     var S = CORE.STATUS;
     var ui = ezn32.ui;
 
-    var APP = { id: 'kd-store', displayName: 'KD 应用商店', icon: '[K]', width: 720, height: 520 };
+    var APP = { id: 'kd-store', displayName: 'KD 应用商店', icon: 'package', width: 720, height: 520 };
     var state = { win: null, list: null, status: null, nameField: null, sourceField: null, tab: 'installed' };
 
     function kd() { return G.EznK.Runtime && G.EznK.Runtime.kd; }
@@ -57,7 +57,7 @@
         if (!state.list) { return; }
         var list = installed();
         state.list.setItems(list.map(function (a) {
-            return { id: a.name, text: a.name + '   (' + Math.round((a.size || 0) / 1024) + ' KB)', icon: '[K]' };
+            return { id: a.name, text: a.name + '   (' + Math.round((a.size || 0) / 1024) + ' KB)', icon: 'package' };
         }));
         if (state.status) { state.status.setPane('main', list.length + ' 个已安装'); }
         if (state.win) { state.win.invalidate(); }

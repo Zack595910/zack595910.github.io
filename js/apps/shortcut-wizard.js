@@ -21,7 +21,7 @@
     var ui = ezn32.ui;
     var api = ezn32.api;
 
-    var APP = { id: 'shortcut-wizard', displayName: '创建快捷方式', icon: '🔗', width: 560, height: 360 };
+    var APP = { id: 'shortcut-wizard', displayName: '创建快捷方式', icon: 'app', width: 560, height: 360 };
     var state = { win: null, nameField: null, targetField: null, status: null };
 
     var LNK_EXT = '.lnk';
@@ -87,7 +87,7 @@
 
         client.addChild(new ui.controls.Label({
             x: 12, y: 16, width: client.width - 24,
-            text: '🔗  在桌面上创建快捷方式', font: 'uiBold'
+            text: '在桌面上创建快捷方式', font: 'uiBold'
         }));
 
         client.addChild(new ui.controls.Label({ x: 12, y: 54, width: 90, text: '目标' }));

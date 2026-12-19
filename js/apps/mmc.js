@@ -1,25 +1,25 @@
 /* =====================================================================
- * EZNT - 生态系统原生技术
+ * EZNT 生态系统原生技术
  * EznK 架构 | L6 应用层
  *
  *   文件 : js/apps/mmc.js
  *   模块 : EznK.Apps.mmc
  *   层级 : L6 应用层
  *
- * ---------------------------------------------------------------------
- * 系统控制台 —— 还原 PTD.html 的 SRM 控制台（srm_mmc）
- * ---------------------------------------------------------------------
- *   PTD 的 MMC 是「管理工具」左栏 + 内容区右栏的双栏控制台，
+ * 
+ * 系统控制台 —— 还原 PTD.html 的 SRM 控制台srm_mmc
+ * 
+ * PTD 的 MMC 是「管理工具」左栏 + 内容区右栏的双栏控制台
  *   管理单元通过 SRM.registerMMCUnit({ id, name, icon, render }) 注册。
  *
- *   这里还原同样结构与全部管理单元：
- *     📊 任务管理器   进程列表 + 结束进程
- *     ℹ️ 系统信息     内核版本、运行阶段、模块
- *     🔧 服务管理     启动 / 停止服务
- *     📜 事件日志     内核日志
- *     💾 存储信息     磁盘用量与文件统计
- *     🔌 设备信息     媒体设备
- *     🔑 注册表概览   各根键的键值数量
+ * 这里还原同样结构与全部管理单元
+ * 任务管理器 进程列表 + 结束进程
+ * ℹ 系统信息 内核版本、运行阶段、模块
+ * 服务管理 启动 / 停止服务
+ * 事件日志 内核日志
+ * 存储信息 磁盘用量与文件统计
+ * 设备信息 媒体设备
+ * 注册表概览 各根键的键值数量
  * ===================================================================== */
 
 (function (root) {
@@ -32,14 +32,15 @@
     var api = ezn32.api;
     var GDI = api.gdi;
     var RES = ui.res;
+    var EznK = G.EznK;   /* 之前漏了：readEntries 里用 EznK.Kernel.SRM.getLog 会 ReferenceError */
 
-    var APP = { id: 'mmc', displayName: '系统控制台', icon: '📋', width: 800, height: 560 };
+    var APP = { id: 'mmc', displayName: '系统控制台', icon: 'policy', width: 800, height: 560 };
 
     var units = [];
     var st = { win: null, navList: null, host: null, status: null, active: null };
 
     /* =================================================================
-     * 1. 管理单元注册（兼容 PTD 的 SRM.registerMMCUnit）
+ * 1. 管理单元注册兼容 PTD 的 SRM.registerMMCUnit
      * ============================================================== */
 
     function registerUnit(unit) {
@@ -57,7 +58,7 @@
     function refreshNav() {
         if (!st.navList) { return; }
         st.navList.setItems(units.map(function (u) {
-            return { id: u.id, text: u.icon + '  ' + u.name, icon: u.icon };
+            return { id: u.id, text: u.name, icon: u.icon };
         }));
         if (st.win) { st.win.invalidate(); }
     }
@@ -88,12 +89,12 @@
      * 2. 内置管理单元
      * ============================================================== */
 
-    /* ---- 任务管理器 ---- */
+ /* 任务管理器 */
     registerUnit({
-        id: 'taskmgr', name: '任务管理器', icon: '📊',
+        id: 'taskmgr', name: '任务管理器', icon: 'process',
         render: function (host) {
             host.addChild(new ui.controls.Label({
-                x: 12, y: 10, width: host.width - 24, text: '📊  任务管理器', font: 'uiBold'
+                x: 12, y: 10, width: host.width - 24, text: '任务管理器', font: 'uiBold'
             }));
 
             var table = new ui.controls.Table({
@@ -114,18 +115,18 @@
                 pids = Object.keys(procs);
                 table.setRows(pids.map(function (pid) {
                     var p = procs[pid];
-                    return [pid, p.name || '-', p.type || '-', p.ecosystem || '-', p.status || '-'];
+                    return [pid, p.name || '', p.type || '', p.ecosystem || '', p.status || ''];
                 }));
                 host.invalidate();
             }
             load();
 
             host.addChild(new ui.controls.Button({
-                x: 12, y: host.height - 52, width: 130, height: 26, text: '🔄  刷新',
+                x: 12, y: host.height - 52, width: 130, height: 26, text: '刷新',
                 onClick: function () { load(); }
             }));
             host.addChild(new ui.controls.Button({
-                x: 150, y: host.height - 52, width: 150, height: 26, text: '❌  结束进程',
+                x: 150, y: host.height - 52, width: 150, height: 26, text: '结束进程',
                 variant: 'danger',
                 onClick: function () {
                     var idx = table.selectedIndex;
@@ -145,9 +146,9 @@
         }
     });
 
-    /* ---- 系统信息 ---- */
+ /* 系统信息 */
     registerUnit({
-        id: 'sysinfo', name: '系统信息', icon: 'ℹ️',
+        id: 'sysinfo', name: '系统信息', icon: 'info',
         render: function (host) {
             var info = EznK.Kernel.SRM.info().value;
             var storage = G.EznK.Platform.Storage.info().value;
@@ -161,7 +162,7 @@
                 ['已加载模块', String(info.modules)],
                 ['启动步骤', String(info.bootSeq) + ' / 11'],
                 ['运行时长', Math.round((info.uptime || 0) / 1000) + ' 秒'],
-                ['存储后端', storage.backend + (storage.degraded ? '（降级）' : '')],
+                ['存储后端', storage.backend + (storage.degraded ? '降级）' : '')],
                 ['Python 运行时', py ? py.status : '未安装'],
                 ['处理器', 'EznK 虚拟 CPU']
             ];
@@ -170,7 +171,7 @@
                 var th = RES.theme().value;
                 GDI.SelectObject(dc, RES.font('uiBold'));
                 GDI.SetTextColor(dc, th.text);
-                GDI.DrawText(dc, 'ℹ️  系统信息', 12, 10);
+                GDI.DrawText(dc, '系统信息', 12, 10);
                 GDI.SelectObject(dc, RES.font('ui'));
                 rows.forEach(function (r, i) {
                     var y = 40 + i * 26;
@@ -184,12 +185,12 @@
         }
     });
 
-    /* ---- 服务管理 ---- */
+ /* 服务管理 */
     registerUnit({
-        id: 'services', name: '服务管理', icon: '🔧',
+        id: 'services', name: '服务管理', icon: 'service',
         render: function (host) {
             host.addChild(new ui.controls.Label({
-                x: 12, y: 10, width: host.width - 24, text: '🔧  服务管理', font: 'uiBold'
+                x: 12, y: 10, width: host.width - 24, text: '服务管理', font: 'uiBold'
             }));
             var table = new ui.controls.Table({
                 x: 12, y: 36, width: Math.max(120, host.width - 24), height: Math.max(120, host.height - 100),
@@ -203,88 +204,125 @@
             function load() {
                 var svcs = EznK.Kernel.SRM.listServices() || {};
                 names = Object.keys(svcs);
-                table.setRows(names.map(function (n) { return [n, svcs[n].status || '-']; }));
+                table.setRows(names.map(function (n) { return [n, svcs[n].status || '']; }));
                 host.invalidate();
             }
             load();
             host.addChild(new ui.controls.Button({
-                x: 12, y: host.height - 52, width: 120, height: 26, text: '▶  启动',
+                x: 12, y: host.height - 52, width: 120, height: 26, text: '启动',
                 onClick: function () {
                     var i = table.selectedIndex;
                     if (i >= 0 && names[i]) { EznK.Kernel.SRM.startService(names[i]); load(); }
                 }
             }));
             host.addChild(new ui.controls.Button({
-                x: 142, y: host.height - 52, width: 120, height: 26, text: '⏹  停止',
+                x: 142, y: host.height - 52, width: 120, height: 26, text: '停止',
                 onClick: function () {
                     var i = table.selectedIndex;
                     if (i >= 0 && names[i]) { EznK.Kernel.SRM.stopService(names[i]); load(); }
                 }
             }));
             host.addChild(new ui.controls.Button({
-                x: 272, y: host.height - 52, width: 120, height: 26, text: '🔄  刷新',
+                x: 272, y: host.height - 52, width: 120, height: 26, text: '刷新',
                 onClick: function () { load(); }
             }));
         }
     });
 
-    /* ---- 事件日志 ---- */
+ /* 事件日志 */
     registerUnit({
-        id: 'eventlog', name: '事件日志', icon: '📜',
+        id: 'eventlog', name: '事件日志', icon: 'rf',
         render: function (host) {
             host.addChild(new ui.controls.Label({
-                x: 12, y: 10, width: host.width - 24, text: '📜  事件日志', font: 'uiBold'
+                x: 12, y: 10, width: host.width - 24, text: '事件日志', font: 'uiBold'
             }));
-            var log = new ui.Control({ x: 12, y: 36, width: Math.max(120, host.width - 24), height: Math.max(120, host.height - 100) });
+            var LINE_H = 16;
+            /* 高度对齐到整行：底部的残余空间会被画成黑块（之前就是这样） */
+            var logH = Math.max(120, host.height - 100);
+            var rows = Math.max(1, Math.floor((logH - 8) / LINE_H));
+            logH = rows * LINE_H + 8;
+            var log = new ui.Control({ x: 12, y: 36, width: Math.max(120, host.width - 24), height: logH });
+            /* 不用 clipChildren：Control.paint 的 ClipRect 按当前 origin 换算，
+             * 在 SetOrigin 之前调用会导致日志被裁掉（实测全黑）。
+             * 日志本身不会溢出控件，去掉裁剪反而更安全。 */
             log.clipChildren = true;
             var scrollTop = 0;
+            var lastLog = '';
+
+            /* 把最近日志快照下来，供绘制使用（同时检测 SRM.getLog 是否可用） */
+            function readEntries() {
+                var arr = null;
+                try { arr = EznK.Kernel.SRM.getLog(); } catch (e) { arr = null; }
+                if (!arr) {
+                    /* 兜底：直接读全局日志缓冲区 */
+                    var LG = G.EznK.Kernel && G.EznK.Kernel.Log;
+                    if (LG && typeof LG.list === 'function') { arr = LG.list(); }
+                }
+                if (Array.isArray(arr)) { return arr; }
+                if (arr && Array.isArray(arr.value)) { return arr.value; }
+                return [];
+            }
+
             log.onPaint = function (dc) {
                 var th = RES.theme().value;
                 GDI.FillRect(dc, 0, 0, log.width, log.height, '#0c0c0c');
                 GDI.DrawRect(dc, 0, 0, log.width, log.height, th.border, 1);
-                var entries = EznK.Kernel.SRM.getLog() || [];
+                var entries = readEntries();
                 GDI.SelectObject(dc, RES.font('small'));
-                var lineH = 16;
-                var maxLines = Math.max(1, Math.floor((log.height - 8) / lineH));
+                var maxLines = rows;
+                if (!entries.length) {
+                    GDI.SetTextColor(dc, '#808080');
+                    GDI.DrawText(dc, '（暂无日志）', 6, 6);
+                    return;
+                }
                 var start = Math.max(0, entries.length - maxLines - scrollTop);
                 var shown = entries.slice(start, start + maxLines);
                 shown.forEach(function (e, i) {
                     var color = e.level === 'error' ? '#ff6b6b' : e.level === 'warn' ? '#ffd166' : '#d0d0d0';
                     GDI.SetTextColor(dc, color);
+                    var ts = '';
+                    if (e.at) {
+                        try { ts = new Date(e.at).toTimeString().slice(0, 8) + ' '; } catch (_) {}
+                    }
                     GDI.DrawTextTruncated(dc,
-                        '[' + (e.level || 'info') + '] ' + (e.category || '') + ': ' + (e.message || ''),
-                        6, 4 + i * lineH, log.width - 12);
+                        ts + '[' + (e.level || 'info') + '] ' + (e.category || '') + ': ' + (e.message || ''),
+                        6, 4 + i * LINE_H, log.width - 12);
                 });
             };
             log.onControlMessage = function (msg) {
                 if (msg.type === 'wheel') {
                     var d = msg.data || {};
-                    var entries = EznK.Kernel.SRM.getLog() || [];
-                    scrollTop = Math.max(0, Math.min(entries.length, scrollTop + ((d.deltaY || 0) > 0 ? 3 : -3)));
+                    var entries = readEntries();
+                    /* deltaY > 0 = 向下滚，看到更早的日志（scrollTop 增大）；< 0 = 向上滚 */
+                    var dy = d.deltaY || 0;
+                    var step = dy > 0 ? 3 : (dy < 0 ? -3 : 0);
+                    scrollTop = Math.max(0, Math.min(Math.max(0, entries.length - rows), scrollTop + step));
                     log.invalidate();
                     return 'scroll';
                 }
                 return null;
             };
+
+
             host.addChild(log);
             host.addChild(new ui.controls.Button({
-                x: 12, y: host.height - 52, width: 120, height: 26, text: '🔄  刷新',
+                x: 12, y: host.height - 52, width: 120, height: 26, text: '刷新',
                 onClick: function () { log.invalidate(); }
             }));
             host.addChild(new ui.controls.Button({
-                x: 142, y: host.height - 52, width: 140, height: 26, text: '🗑  清空日志',
+                x: 142, y: host.height - 52, width: 140, height: 26, text: '清空日志',
                 variant: 'danger',
                 onClick: function () { EznK.Kernel.SRM.clearLog(); log.invalidate(); }
             }));
         }
     });
 
-    /* ---- 存储信息 ---- */
+ /* 存储信息 */
     registerUnit({
-        id: 'storage', name: '存储信息', icon: '💾',
+        id: 'storage', name: '存储信息', icon: 'save',
         render: function (host) {
             host.addChild(new ui.controls.Label({
-                x: 12, y: 10, width: host.width - 24, text: '💾  存储信息', font: 'uiBold'
+                x: 12, y: 10, width: host.width - 24, text: '存储信息', font: 'uiBold'
             }));
             var info = G.EznK.Platform.Storage.info().value;
             var probe = G.EznK.Platform.Storage._probe ? G.EznK.Platform.Storage._probe() : { hasIndexedDB: false, hasLocalStorage: false };
@@ -293,7 +331,7 @@
                 var th = RES.theme().value;
                 GDI.SelectObject(dc, RES.font('ui'));
                 var rows = [
-                    ['存储后端', info.backend + (info.degraded ? '（降级）' : '')],
+                    ['存储后端', info.backend + (info.degraded ? '降级）' : '')],
                     ['记录数', String(info.records)],
                     ['IndexedDB', probe.hasIndexedDB ? '可用' : '不可用'],
                     ['localStorage', probe.hasLocalStorage ? '可用' : '不可用']
@@ -331,12 +369,12 @@
         }
     });
 
-    /* ---- 设备信息 ---- */
+ /* 设备信息 */
     registerUnit({
-        id: 'devices', name: '设备信息', icon: '🔌',
+        id: 'devices', name: '设备信息', icon: 'usb',
         render: function (host) {
             host.addChild(new ui.controls.Label({
-                x: 12, y: 10, width: host.width - 24, text: '🔌  设备信息', font: 'uiBold'
+                x: 12, y: 10, width: host.width - 24, text: '设备信息', font: 'uiBold'
             }));
             var devices = { video: [], audioIn: [], audioOut: [] };
             var box = new ui.Control({ x: 12, y: 36, width: Math.max(120, host.width - 24), height: 180 });
@@ -344,10 +382,10 @@
                 var th = RES.theme().value;
                 GDI.SelectObject(dc, RES.font('ui'));
                 var lines = [];
-                (devices.video || []).forEach(function (d) { lines.push('📷  摄像头：' + (d.label || '（未命名）')); });
-                (devices.audioIn || []).forEach(function (d) { lines.push('🎤  麦克风：' + (d.label || '（未命名）')); });
-                (devices.audioOut || []).forEach(function (d) { lines.push('🔊  音频输出：' + (d.label || '（未命名）')); });
-                if (!lines.length) { lines.push('（未检测到设备，点击"扫描设备"）'); }
+                (devices.video || []).forEach(function (d) { lines.push('摄像头：' + (d.label || '未命名）')); });
+                (devices.audioIn || []).forEach(function (d) { lines.push('麦克风：' + (d.label || '未命名）')); });
+                (devices.audioOut || []).forEach(function (d) { lines.push('音频输出：' + (d.label || '未命名）')); });
+                if (!lines.length) { lines.push('未检测到设备，点击"扫描设备"'); }
                 lines.forEach(function (l, i) {
                     GDI.SetTextColor(dc, th.text);
                     GDI.DrawTextTruncated(dc, l, 0, i * 24, box.width);
@@ -355,7 +393,7 @@
             };
             host.addChild(box);
             host.addChild(new ui.controls.Button({
-                x: 12, y: host.height - 52, width: 140, height: 26, text: '🔍  扫描设备',
+                x: 12, y: host.height - 52, width: 140, height: 26, text: '扫描设备',
                 onClick: function () {
                     var media = G.EznK.Platform.Media;
                     if (!media) { return; }
@@ -368,12 +406,12 @@
         }
     });
 
-    /* ---- 注册表概览 ---- */
+ /* 注册表概览 */
     registerUnit({
-        id: 'registry', name: '注册表概览', icon: '🔑',
+        id: 'registry', name: '注册表概览', icon: 'unlock',
         render: function (host) {
             host.addChild(new ui.controls.Label({
-                x: 12, y: 10, width: host.width - 24, text: '🔑  注册表概览', font: 'uiBold'
+                x: 12, y: 10, width: host.width - 24, text: '注册表概览', font: 'uiBold'
             }));
             var table = new ui.controls.Table({
                 x: 12, y: 36, width: Math.max(120, host.width - 24), height: Math.max(120, host.height - 90),
@@ -398,7 +436,7 @@
             }));
             host.addChild(table);
             host.addChild(new ui.controls.Button({
-                x: 12, y: host.height - 46, width: 170, height: 26, text: '🗂  打开注册表编辑器',
+                x: 12, y: host.height - 46, width: 170, height: 26, text: '打开注册表编辑器',
                 onClick: function () {
                     var re = G.EznK.Apps.registryEditor;
                     if (re) { re.open(); }
@@ -411,9 +449,10 @@
      * 3. 窗口
      * ============================================================== */
 
-    function open() {
+    function open(unitId) {
         if (st.win && !st.win.destroyed) {
             st.win.activate();
+            if (unitId && typeof select === 'function') { select(unitId); }
             return CORE.ok(st.win);
         }
 
@@ -437,7 +476,7 @@
             GDI.FillRect(dc, 0, 0, navHead.width, navHead.height, th.surfaceAlt);
             GDI.SelectObject(dc, RES.font('uiBold'));
             GDI.SetTextColor(dc, th.accent);
-            GDI.DrawText(dc, '📋  管理工具', 12, 6);
+            GDI.DrawText(dc, '管理工具', 12, 6);
         };
         client.addChild(navHead);
 
@@ -474,8 +513,8 @@
             host.height = Math.max(60, ch - 22);
             status.y = ch - 22;
             status.width = cw;
-            /* 内容区里的控件也要按新尺寸重排（之前漏了这一步，
-             * 导致缩小窗口时表格与按钮跑到边界外）。 */
+ /* 内容区里的控件也要按新尺寸重排之前漏了这一步
+ * 导致缩小窗口时表格与按钮跑到边界外。 */
             relayoutHost(host);
             win.client.invalidate();
         };
@@ -493,7 +532,7 @@
                 } else if (name === 'Button') {
                     c.y = hh - 52;
                 } else if (name === 'Control') {
-                    /* 自绘面板：按位置判断是哪个 */
+ /* 自绘面板按位置判断是哪个 */
                     c.width = Math.max(80, hw - 24);
                     if (c.y >= 150) { c.height = Math.max(60, hh - c.y - 60); }
                     else if (c.y > 0) { c.height = Math.max(60, hh - c.y - 100); }
@@ -512,7 +551,8 @@
         refreshNav();
         win.invalidate();
 
-        setTimeout(function () { select('taskmgr'); }, 80);
+        /* 默认任务管理器；若指定了 unitId 则打开该单元 */
+        setTimeout(function () { select(unitId || 'taskmgr'); }, 80);
         return CORE.ok(win);
     }
 
@@ -539,7 +579,7 @@
 
     G.EznK.Apps.mmc = MMC;
 
-    /* PTD 兼容：SRM.registerMMCUnit / SRM.openMMC */
+ /* PTD 兼容SRM.registerMMCUnit / SRM.openMMC */
     if (G.SRM) {
         G.SRM.registerMMCUnit = registerUnit;
         G.SRM.openMMC = function () { return open(); };

@@ -1,14 +1,14 @@
 /* =====================================================================
- * EZNT - 生态系统原生技术
+ * EZNT 生态系统原生技术
  * EznK 架构 | L6 应用层
  *
- *   文件 : js/apps/code-studio.js
+ * 文件 : js/apps/codestudio.js
  *   模块 : EznK.Apps.codeStudio
  *   层级 : L6 应用层
  *
- *   代码工坊（对应 PTD.html 的 vscode / VS Code Web 窗口）。
- *   左侧文件树、中间编辑器、右侧预览，支持运行各生态脚本：
- *     .py -> Python   .rf -> rf   .kd/.html -> KD   .exc -> EXC
+ * 代码工坊对应 PTD.html 的 vscode / VS Code Web 窗口。
+ * 左侧文件树、中间编辑器、右侧预览支持运行各生态脚本
+ * .py > Python .rf > rf .kd/.html > KD .exc > EXC
  * ===================================================================== */
 
 (function (root) {
@@ -21,7 +21,7 @@
     var ui = ezn32.ui;
     var api = ezn32.api;
 
-    var APP = { id: 'code-studio', displayName: '代码工坊', icon: '💻', width: 900, height: 580 };
+    var APP = { id: 'code-studio', displayName: '代码工坊', icon: 'code', width: 900, height: 580 };
 
     var st = {
         win: null, tree: null, edit: null, status: null,
@@ -45,15 +45,15 @@
                     var ext = e.name.lastIndexOf('.') >= 0 ? e.name.slice(e.name.lastIndexOf('.')) : '';
                     return {
                         id: 'file:' + e.path,
-                        text: (e.type === 'dir' ? '📁 ' : '📄 ') + e.name,
-                        icon: e.type === 'dir' ? '📁' : '📄',
+                        text: (e.type === 'dir' ? '' : '') + e.name,
+                        icon: e.type === 'dir' ? 'folder' : 'file',
                         data: { path: e.path, type: e.type, ext: ext },
                         children: []
                     };
                 });
             }
             st.tree.setRoot({
-                id: 'root', text: '📁 我的文档', icon: '📁', expanded: true, children: children
+                id: 'root', text: '我的文档', icon: 'folder', expanded: true, children: children
             });
             if (st.win) { st.win.invalidate(); }
             return r;
@@ -139,23 +139,23 @@
         };
         client.addChild(bar);
         client.addChild(new ui.controls.Button({
-            x: 6, y: 3, width: 90, height: 26, text: '💾 保存',
+            x: 6, y: 3, width: 90, height: 26, text: '保存',
             onClick: function () { save(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 102, y: 3, width: 90, height: 26, text: '▶ 运行',
+            x: 102, y: 3, width: 90, height: 26, text: '运行',
             variant: 'primary',
             onClick: function () { run(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 198, y: 3, width: 90, height: 26, text: '🔄 刷新',
+            x: 198, y: 3, width: 90, height: 26, text: '刷新',
             onClick: function () { refreshTree(); }
         }));
 
-        /* 左：文件树 */
+ /* 左文件树 */
         var tree = new ui.controls.TreeView({
             x: 0, y: TOP, width: 210, height: client.height - TOP - 22,
-            root: { id: 'root', text: '📁 我的文档', icon: '📁', expanded: true, children: [] },
+            root: { id: 'root', text: '我的文档', icon: 'folder', expanded: true, children: [] },
             onSelect: function (node) {
                 if (node.data && node.data.path && node.data.type === 'file') {
                     openFile(node.data.path);
@@ -166,7 +166,7 @@
         client.addChild(tree);
         st.tree = tree;
 
-        /* 右：编辑器 */
+ /* 右编辑器 */
         var edit = new ui.controls.Edit({
             x: 214, y: TOP + 2, width: client.width - 218, height: client.height - TOP - 26,
             multiline: true, allowUnicode: true, font: 'mono'

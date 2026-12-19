@@ -19,7 +19,7 @@
     var S = CORE.STATUS;
     var ui = ezn32.ui;
 
-    var APP = { id: 'gpedit', displayName: '组策略', icon: '[P]', width: 640, height: 480 };
+    var APP = { id: 'gpedit', displayName: '组策略', icon: 'policy', width: 640, height: 480 };
     var state = { win: null, host: null, status: null };
 
     function pol() { return EznK.Kernel.policy; }

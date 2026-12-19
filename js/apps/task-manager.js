@@ -21,7 +21,7 @@
     var ui = ezn32.ui;
     var api = ezn32.api;
 
-    var APP = { id: 'task-manager', displayName: '任务管理器', icon: '[#]', width: 680, height: 460 };
+    var APP = { id: 'task-manager', displayName: '任务管理器', icon: 'process', width: 680, height: 460 };
     var state = { win: null, table: null, status: null, timer: null, rowPids: [], selfPid: null };
 
     function collect() {

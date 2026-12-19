@@ -21,7 +21,7 @@
     var ui = ezn32.ui;
     var St = G.EznK.Platform.Storage;
 
-    var APP = { id: 'chat', displayName: '聊天室', icon: '💬', width: 640, height: 520 };
+    var APP = { id: 'chat', displayName: '聊天室', icon: 'users', width: 640, height: 520 };
     var MSG_KEY = '/System/ChatMessages.json';
     var TOPIC = 'chat:message';
     var MAX_MSGS = 200;
@@ -52,7 +52,7 @@
                 id: m.id,
                 text: '[' + new Date(m.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) +
                       '] ' + m.from + ':  ' + m.text,
-                icon: '💬'
+                icon: 'users'
             };
         }));
         /* 滚动到底部 */

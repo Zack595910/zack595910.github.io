@@ -1,5 +1,5 @@
 /* =====================================================================
- * EZNT - 生态系统原生技术
+ * EZNT 生态系统原生技术
  * EznK 架构 | L6 应用层
  *
  *   文件 : js/apps/camera.js
@@ -8,7 +8,7 @@
  *
  *   摄像头 —— 对应 PTD.html 的 srm_camera 窗口。
  *   实时预览、拍照、保存到文档目录、停止。
- *   通过 Ezn32 Platform.Media 访问设备（唯一媒体入口）。
+ * 通过 Ezn32 Platform.Media 访问设备唯一媒体入口。
  * ===================================================================== */
 
 (function (root) {
@@ -22,7 +22,7 @@
     var media = G.EznK.Platform.Media;
     var Time = G.EznK.Platform.Time;
 
-    var APP = { id: 'camera', displayName: '摄像头', icon: '📷', width: 720, height: 560 };
+    var APP = { id: 'camera', displayName: '摄像头', icon: 'camera', width: 720, height: 560 };
 
     var st = {
         win: null, preview: null, status: null,
@@ -84,7 +84,7 @@
                 var nc = G.EznK.Shell && G.EznK.Shell.notifications;
                 if (w.status === S.OK) {
                     if (st.status) { st.status.setPane('main', '已保存：' + name); }
-                    if (nc) { nc.push({ title: '📷 摄像头', text: '照片已保存', level: 'info' }); }
+                    if (nc) { nc.push({ title: '摄像头', text: '照片已保存', level: 'info' }); }
                 } else {
                     if (st.status) { st.status.setPane('main', '保存失败：' + (w.reason || '')); }
                 }
@@ -104,7 +104,7 @@
         st.win = win;
         var client = win.client;
 
-        /* 预览区：用一个隐藏的 <video> 承载真实画面，画布负责取帧显示 */
+ /* 预览区用一个隐藏的 <video> 承载真实画面画布负责取帧显示 */
         var prev = new ui.Control({ x: 8, y: 8, width: client.width - 16, height: client.height - 76 });
         prev.clipChildren = true;
         prev.onPaint = function (dc) {
@@ -120,7 +120,8 @@
                 gdi.SelectObject(dc, ui.res.font('iconHuge'));
                 gdi.SetTextColor(dc, '#666666');
                 gdi.SetTextAlign(dc, 'center');
-                gdi.DrawText(dc, '📷', 0, prev.height / 2 - 20, prev.width);
+                RES.drawIcon(dc, 'camera', prev.width / 2 - 24, prev.height / 2 - 40, 48);
+            gdi.DrawText(dc, '无摄像头画面', 0, prev.height / 2 + 14, prev.width);
                 gdi.SelectObject(dc, ui.res.font('ui'));
                 gdi.DrawText(dc, '点击「开启摄像头」授权后显示画面', 0, prev.height / 2 + 20, prev.width);
                 gdi.SetTextAlign(dc, 'left');
@@ -149,21 +150,21 @@
 
         var y = client.height - 60;
         client.addChild(new ui.controls.Button({
-            x: 8, y: y, width: 120, height: 30, text: '📷 开启摄像头',
+            x: 8, y: y, width: 120, height: 30, text: '开启摄像头',
             variant: 'primary',
             onClick: function () { startCamera(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 136, y: y, width: 110, height: 30, text: '📸 拍照',
+            x: 136, y: y, width: 110, height: 30, text: '拍照',
             onClick: function () { takePhoto(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 254, y: y, width: 110, height: 30, text: '⏹ 停止',
+            x: 254, y: y, width: 110, height: 30, text: '停止',
             variant: 'danger',
             onClick: function () { stopCamera(); prev.invalidate(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 372, y: y, width: 120, height: 30, text: '🔍 设备列表',
+            x: 372, y: y, width: 120, height: 30, text: '设备列表',
             onClick: function () {
                 media.listDevices().then(function (r) {
                     var d = r.status === S.OK ? r.value : { video: [] };

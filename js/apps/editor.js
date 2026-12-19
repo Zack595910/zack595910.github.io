@@ -40,7 +40,7 @@
     var St = G.EznK.Platform.Storage;
 
     var APP = {
-        id: 'editor', displayName: 'Editor', icon: '[E]',
+        id: 'editor', displayName: 'Editor', icon: 'editor',
         width: 760, height: 540
     };
 
@@ -295,9 +295,9 @@
                     items: [
                         { id: 'runnow', text: '运行当前文件', shortcut: 'F5', onClick: function () { run(); } },
                         { separator: true },
-                        { id: 'runrf', text: '以 rf 脚本运行', icon: '📜', onClick: function () { runAsRf(); } },
-                        { id: 'runpy', text: '以 Python 运行', icon: '🐍', onClick: function () { runAsPython(); } },
-                        { id: 'runkd', text: '以 KD 应用运行', icon: '📦', onClick: function () { runAsKd(); } },
+                        { id: 'runrf', text: '以 rf 脚本运行', icon: 'rf', onClick: function () { runAsRf(); } },
+                        { id: 'runpy', text: '以 Python 运行', icon: 'python', onClick: function () { runAsPython(); } },
+                        { id: 'runkd', text: '以 KD 应用运行', icon: 'package', onClick: function () { runAsKd(); } },
                         { separator: true },
                         { id: 'py', text: 'Python 环境状态', onClick: function () {
                             var py = rt().python;
@@ -312,9 +312,11 @@
 
         var TOP = ui.controls.Menu.BAR_H;
 
+        /* 行号栏宽度 */
+        var GUTTER_W = 52;
         var edit = new ui.controls.Edit({
-            x: 8, y: TOP + 8,
-            width: client.width - 16,
+            x: 8 + GUTTER_W, y: TOP + 8,
+            width: client.width - 16 - GUTTER_W,
             height: client.height - TOP - 8 - 26,
             multiline: true,
             allowUnicode: true,
@@ -322,12 +324,38 @@
             placeholder: ''
         });
         client.addChild(edit);
+
+        /* ===== 行号栏 ===== */
+        var gutter = new ui.Control({
+            x: 8, y: TOP + 8, width: GUTTER_W, height: client.height - TOP - 8 - 26
+        });
+        gutter.onPaint = function (dc) {
+            var th = RES.theme().value;
+            GDI.FillRect(dc, 0, 0, gutter.width, gutter.height, th.surfaceAlt || th.windowBody);
+            GDI.DrawRect(dc, gutter.width - 1, 0, 1, gutter.height, th.border, 1);
+            GDI.SelectObject(dc, RES.font('mono'));
+            GDI.SetTextColor(dc, th.textSecondary || '#8a8a8a');
+            GDI.SetTextAlign(dc, 'right');
+            var lineH = edit.lineHeight || 16;
+            var scroll = edit.scrollTop || 0;
+            var lines = String(edit.getValue() || '').split('\n');
+            var maxLines = Math.ceil(gutter.height / lineH) + 1;
+            for (var i = 0; i < lines.length && i < scroll + maxLines; i++) {
+                if (i < scroll) { continue; }
+                var y = (i - scroll) * lineH;
+                if (y > gutter.height) { break; }
+                GDI.DrawText(dc, String(i + 1), gutter.width - 8, y + 2);
+            }
+            GDI.SetTextAlign(dc, 'left');
+        };
+        client.addChild(gutter);
         state.edit = edit;
 
         edit.onChange = function () {
             state.dirty = true;
             updateTitle();
             updateStatus();
+            if (gutter) { gutter.invalidate(); }
         };
         edit.onEnter = function () { updateStatus(); };
 
@@ -339,6 +367,21 @@
             var r = originalKey(d);
             updateStatus();
             return r;
+        };
+
+        /* 窗口大小变化时调整行号栏和编辑框（editor 原来没有 _layoutFn） */
+        var _origResize = win.onResize;
+        win.onResize = function (cw, ch) {
+            if (gutter) {
+                gutter.x = 8; gutter.y = TOP + 8;
+                gutter.height = Math.max(20, ch - TOP - 8 - 26);
+            }
+            if (edit) {
+                edit.x = 8 + GUTTER_W;
+                edit.width = Math.max(60, cw - 16 - GUTTER_W);
+                edit.height = Math.max(20, ch - TOP - 8 - 26);
+            }
+            if (typeof _origResize === 'function') { _origResize(cw, ch); }
         };
 
         var status = new ui.controls.StatusBar({

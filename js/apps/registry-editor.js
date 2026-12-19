@@ -19,8 +19,8 @@
     var S = CORE.STATUS;
     var ui = ezn32.ui;
 
-    var APP = { id: 'registry-editor', displayName: '注册表编辑器', icon: '[R]', width: 780, height: 520 };
-    var state = { win: null, tree: null, table: null, status: null, currentPaih: '' };
+    var APP = { id: 'registry-editor', displayName: '注册表编辑器', icon: 'registry', width: 780, height: 520 };
+    var state = { win: null, tree: null, table: null, status: null, currentPath: '' };
 
     var SEP = '\\';
 
@@ -33,9 +33,20 @@
      */
     var MAX_TREE_DEPTH = 4;
 
+    /* Windows 注册表的 5 个根键（预置系统项） */
+    var ROOTS = ['HKCR', 'HKCU', 'HKLM', 'HKU', 'HKCC'];
+
     function buildTree(path, depth) {
         var r = reg().list(path);
         var keys = r.status === S.OK ? r.value : [];
+        /* 顶层：如果注册表还没有根键（冷启动），补上 5 个根 */
+        if (!path && depth === 0) {
+            var have = {};
+            keys.forEach(function (k) { have[k] = true; });
+            ROOTS.forEach(function (r2) {
+                if (!have[r2]) { keys.push(r2); }
+            });
+        }
         return keys.map(function (k) {
             var childPaih = path ? path + SEP + k : k;
             var sub = reg().get(childPaih);
@@ -53,7 +64,7 @@
     }
 
     function showValues(path) {
-        state.currentPaih = path;
+        state.currentPath = path;
         var r = reg().get(path);
         if (r.status !== S.OK) {
             if (state.table) { state.table.setRows([]); }
@@ -82,7 +93,7 @@
     function askText(title, initial, onOk) {
         var svc = G.EznK.Service && G.EznK.Service.window;
         var created = svc
-            ? svc.open({ title: title, width: 420, height: 170, icon: '✏️' })
+            ? svc.open({ title: title, width: 420, height: 170, icon: 'edit' })
             : ui.Window.Create({ title: title, width: 420, height: 170 });
         if (created.status !== S.OK) { return; }
         var win = created.value;
@@ -165,7 +176,9 @@
         var rows = state.table.rows || [];
         var row = rows[idx];
         if (!row) { return; }
-        var name = row[0];
+        /* Table 的 setRows 会把数组包装成 {id, cells} */
+        var cells = row.cells || row;
+        var name = cells[0];
         var target = path ? (path + SEP + name) : name;
         var r = reg().delete(target);
         if (r.status === S.OK) {
@@ -199,7 +212,7 @@
 
         var tree = new ui.controls.TreeView({
             x: 0, y: 0, width: 260, height: client.height - 22,
-            root: { id: '__root', text: '注册表', icon: '[=]', expanded: true, children: buildTree('', 0) },
+            root: { id: '__root', text: '注册表', icon: 'registry', expanded: true, children: buildTree('', 0) },
             onSelect: function (node) {
                 if (node.data && node.data.path) { showValues(node.data.path); }
             }
@@ -259,20 +272,20 @@
         };
 
         client.addChild(new ui.controls.Button({
-            x: 268, y: 4, width: 110, height: 26, text: '📁 新建项',
+            x: 268, y: 4, width: 110, height: 26, text: '新建项',
             onClick: function () { promptNewKey(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 386, y: 4, width: 130, height: 26, text: '📝 新建值',
+            x: 386, y: 4, width: 130, height: 26, text: '新建值',
             onClick: function () { promptNewValue(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 524, y: 4, width: 100, height: 26, text: '🗑 删除',
+            x: 524, y: 4, width: 100, height: 26, text: '删除',
             variant: 'danger',
             onClick: function () { deleteSelected(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 632, y: 4, width: 100, height: 26, text: '🔄 刷新',
+            x: 632, y: 4, width: 100, height: 26, text: '刷新',
             onClick: function () {
                 refreshTree();
                 if (state.currentPath !== null) { showValues(state.currentPath); }

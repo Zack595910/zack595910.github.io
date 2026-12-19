@@ -1,13 +1,13 @@
 /* =====================================================================
- * EZNT - 生态系统原生技术
+ * EZNT 生态系统原生技术
  * EznK 架构 | L6 应用层
  *
- *   文件 : js/apps/recycle-bin.js
+ * 文件 : js/apps/recyclebin.js
  *   模块 : EznK.Apps.recycleBin
  *   层级 : L6 应用层
  *
  *   回收站 —— 对应 PTD.html 的 trash 窗口。
- *   列出已删除项目，支持还原与永久删除。
+ * 列出已删除项目支持还原与永久删除。
  * ===================================================================== */
 
 (function (root) {
@@ -19,7 +19,7 @@
     var S = CORE.STATUS;
     var ui = ezn32.ui;
 
-    var APP = { id: 'recycle-bin', displayName: '回收站', icon: '🗑️', width: 700, height: 480 };
+    var APP = { id: 'recycle-bin', displayName: '回收站', icon: 'trash', width: 700, height: 480 };
     var st = { win: null, table: null, status: null, items: [] };
 
     function fs() { return G.EznK.Service && G.EznK.Service.file; }
@@ -35,7 +35,7 @@
                     return [
                         it.name || String(it.original || '').split('/').pop(),
                         String(it.original || ''),
-                        it.at ? new Date(it.at).toLocaleString('zh-CN') : '-'
+                        it.at ? new Date(it.at).toLocaleString('zh-CN') : ''
                     ];
                 }));
             }
@@ -108,21 +108,21 @@
 
         var y = client.height - 54;
         client.addChild(new ui.controls.Button({
-            x: 8, y: y, width: 120, height: 28, text: '♻️ 还原',
+            x: 8, y: y, width: 120, height: 28, text: '还原',
             variant: 'primary',
             onClick: function () { restoreSelected(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 136, y: y, width: 140, height: 28, text: '🗑️ 永久删除',
+            x: 136, y: y, width: 140, height: 28, text: '永久删除',
             onClick: function () { deleteSelected(true); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 284, y: y, width: 150, height: 28, text: '❌ 清空回收站',
+            x: 284, y: y, width: 150, height: 28, text: '清空回收站',
             variant: 'danger',
             onClick: function () { emptyAll(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 442, y: y, width: 100, height: 28, text: '🔄 刷新',
+            x: 442, y: y, width: 100, height: 28, text: '刷新',
             onClick: function () { load(); }
         }));
 

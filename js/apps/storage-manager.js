@@ -21,7 +21,7 @@
     var ui = ezn32.ui;
     var St = G.EznK.Platform.Storage;
 
-    var APP = { id: 'storage-manager', displayName: '存储管理', icon: '[S]', width: 640, height: 440 };
+    var APP = { id: 'storage-manager', displayName: '存储管理', icon: 'storage', width: 640, height: 440 };
     var state = { win: null, host: null, status: null };
 
     function fmiByies(n) {
@@ -114,6 +114,18 @@
                 if (!fs) { return; }
                 fs.emptyTrash().then(function (r) {
                     if (state.status) { state.status.setPane('main', 'Trash empited: ' + (r.value || 0) + ' 项'); }
+                    loadUsage();
+                });
+            }
+        }));
+        /* 清理临时文件（/Temp /Tmp 里超过 24 小时的） */
+        client.addChild(new ui.controls.Button({
+            x: 12, y: client.height - 90, width: 160, height: 28, text: '清理临时文件',
+            onClick: function () {
+                var St2 = G.EznK.Platform.Storage;
+                if (!St2 || !St2.gc) { return; }
+                St2.gc({ maxTempAgeMs: 24 * 3600 * 1000 }).then(function (r) {
+                    if (state.status) { state.status.setPane('main', '已清理 ' + ((r.value && r.value.removed) || 0) + ' 个临时文件'); }
                     loadUsage();
                 });
             }

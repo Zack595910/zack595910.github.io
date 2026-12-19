@@ -1,13 +1,13 @@
 /* =====================================================================
- * EZNT - 生态系统原生技术
+ * EZNT 生态系统原生技术
  * EznK 架构 | L6 应用层
  *
- *   文件 : js/apps/python-shell.js
+ * 文件 : js/apps/pythonshell.js
  *   模块 : EznK.Apps.pythonShell
  *   层级 : L6 应用层
  *
  *   Python Shell —— 对应 PTD.html 的 shell 窗口。
- *   交互式 Python 终端：输入代码、回车执行、显示输出。
+ * 交互式 Python 终端输入代码、回车执行、显示输出。
  *   Python 环境未安装时提示一键安装。
  * ===================================================================== */
 
@@ -20,12 +20,12 @@
     var S = CORE.STATUS;
     var ui = ezn32.ui;
 
-    var APP = { id: 'python-shell', displayName: 'Python 终端', icon: '🐍', width: 720, height: 480 };
-    var st = { win: null, output: null, input: null, status: null, lines: [], history: [], histIdx: -1 };
+    var APP = { id: 'python-shell', displayName: 'Python 终端', icon: 'python', width: 720, height: 480 };
+    var st = { win: null, output: null, input: null, status: null, lines: [], history: [], histIdx: 1 };
 
     function py() { return G.EznK.Runtime && G.EznK.Runtime.python; }
 
-    /** 该行是否含中文（中文用 ui 字体渲染，等宽字体的中文会重叠） */
+ /** 该行是否含中文中文用 ui 字体渲染等宽字体的中文会重叠 */
     function hasCJK(s) {
         return /[\u3400-\u9FFF\u3000-\u303F\uFF00-\uFFEF]/.test(String(s));
     }
@@ -43,7 +43,7 @@
 
     function prompt() {
         var ready = py() && py().isReady();
-        return ready ? '>>> ' : '（Python 未安装）>>> ';
+        return ready ? '>>> ' : 'Python 未安装）>>> ';
     }
 
     function runLine(src) {
@@ -54,7 +54,7 @@
         var p = py();
         if (!p) { append('Python 运行时不可用', 'err'); return; }
         if (!p.isReady()) {
-            append('Python 尚未安装。请到「控制面板 → 程序 → Python 环境」安装，或在此按"安装"。', 'err');
+            append('Python 尚未安装。请到「控制面板 - 程序 - Python 环境」安装，或在此按"安装"。', 'err');
             return;
         }
         var beforeCount = st.lines.length;
@@ -64,11 +64,11 @@
                 return;
             }
             var v = r.value;
-            /* print 的输出已经通过 sink 实时写入终端，这里只处理表达式返回值。
-             * 不再因为返回 null 就显示"（无输出）"，否则 print 之后会多一行废话。 */
+ /* print 的输出已经通过 sink 实时写入终端这里只处理表达式返回值。
+ * 不再因为返回 null 就显示"无输出"否则 print 之后会多一行废话。 */
             var viaSink = st.lines.length > beforeCount;
             if ((v === null || v === undefined || v === '') && !viaSink) {
-                append('（无输出）', 'dim');
+                append('无输出）', 'dim');
             } else if (v !== null && v !== undefined && v !== '') {
                 append(String(v), 'out');
             }
@@ -86,7 +86,7 @@
         st.win = win;
         var client = win.client;
 
-        /* 输出区：自绘多行文本 */
+ /* 输出区自绘多行文本 */
         var out = new ui.Control({ x: 0, y: 0, width: client.width, height: client.height - 96 });
         out.clipChildren = true;
         out.onPaint = function (dc) {
@@ -130,7 +130,7 @@
         st.input = inp;
 
         client.addChild(new ui.controls.Button({
-            x: 8, y: client.height - 58, width: 100, height: 26, text: '▶  运行',
+            x: 8, y: client.height - 58, width: 100, height: 26, text: '运行',
             variant: 'primary',
             onClick: function () {
                 var v = inp.getValue();
@@ -139,11 +139,11 @@
             }
         }));
         client.addChild(new ui.controls.Button({
-            x: 114, y: client.height - 58, width: 100, height: 26, text: '🗑  清屏',
+            x: 114, y: client.height - 58, width: 100, height: 26, text: '清屏',
             onClick: function () { st.lines = []; renderOutput(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 220, y: client.height - 58, width: 130, height: 26, text: '🐍  安装 Python',
+            x: 220, y: client.height - 58, width: 130, height: 26, text: '安装 Python',
             onClick: function () {
                 var p = py();
                 if (!p) { return; }
@@ -166,7 +166,7 @@
         append('示例：  print("你好，EZNT")     1 + 2     import math; math.pi', 'dim');
         append('', 'dim');
 
-        /* 自适应布局：输出区跟随高度，输入/按钮行与状态栏贴底 */
+ /* 自适应布局输出区跟随高度输入/按钮行与状态栏贴底 */
         win._layoutFn = function (cw, ch) {
             out.width = cw;
             out.height = Math.max(40, ch - 96);
@@ -192,7 +192,7 @@
             win.client.invalidate();
         };
 
-        /* 注册 stdout/stderr 接收器：Python 的 print 直接显示在终端里 */
+ /* 注册 stdout/stderr 接收器Python 的 print 直接显示在终端里 */
         var unregister = null;
         try {
             var pysvc = py();

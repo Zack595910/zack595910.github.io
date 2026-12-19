@@ -22,7 +22,7 @@
     var APP = {
         id: 'about',
         displayName: '关于系统',
-        icon: '[i]',
+        icon: 'info',
         width: 460,
         height: 420
     };

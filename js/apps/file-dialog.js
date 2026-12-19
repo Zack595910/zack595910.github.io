@@ -1,20 +1,20 @@
 /* =====================================================================
- * EZNT - 生态系统原生技术
+ * EZNT 生态系统原生技术
  * EznK 架构 | L6 应用层
  *
- *   文件 : js/apps/file-dialog.js
+ * 文件 : js/apps/filedialog.js
  *   模块 : EznK.Apps.fileDialog
  *   层级 : L6 应用层
  *
- * ---------------------------------------------------------------------
- * 文件对话框：打开 / 另存为（对齐 Windows 操作习惯）
- * ---------------------------------------------------------------------
- *   Windows 的"打开"和"另存为"都是独立模态窗口，包含：
- *     · 顶部：位置下拉（快速跳转）+ 导航按钮（上一级 / 桌面 / 文档）
- *     · 中部：文件列表（名称 / 类型 / 大小），单击选中、双击确定
- *     · 底部：文件名输入框 + 文件类型下拉 + 打开/保存 + 取消
+ * 
+ * 文件对话框打开 / 另存为对齐 Windows 操作习惯
+ * 
+ * Windows 的"打开"和"另存为"都是独立模态窗口包含
+ * · 顶部位置下拉快速跳转+ 导航按钮上一级 / 桌面 / 文档
+ * · 中部文件列表名称 / 类型 / 大小单击选中、双击确定
+ * · 底部文件名输入框 + 文件类型下拉 + 打开/保存 + 取消
  *
- *   用法：
+ * 用法
  *     fileDialog.open({  mode: 'open'|'save',
  *                        title, dir, fileName, filters: ['.txt','.rf'],
  *                        onOk: function (path) {} })
@@ -43,8 +43,8 @@
      *   opts.mode     'open' | 'save'
      *   opts.title    窗口标题
      *   opts.dir      起始目录
-     *   opts.fileName 起始文件名（另存为用）
-     *   opts.filters  扩展名数组，如 ['.txt', '.rf']；空表示全部
+ * opts.fileName 起始文件名另存为用
+ * opts.filters 扩展名数组如 ['.txt', '.rf']空表示全部
      *   opts.onOk     function(path) 选定后回调
      */
     function open(opts) {
@@ -62,8 +62,8 @@
         var winsvc = G.EznK.Service && G.EznK.Service.window;
         var title = o.title || (mode === 'save' ? '另存为' : '打开');
         var created = winsvc
-            ? winsvc.open({ title: title, width: 680, height: 480, icon: '📂', modal: true })
-            : ui.Window.Create({ title: title, width: 680, height: 480, icon: '📂' });
+            ? winsvc.open({ title: title, width: 680, height: 480, icon: 'folderOpen', modal: true })
+            : ui.Window.Create({ title: title, width: 680, height: 480, icon: 'folderOpen' });
         if (created.status !== S.OK) { return created; }
 
         var win = created.value;
@@ -73,7 +73,7 @@
         var BOTTOM_H = 76;
         var STATUS_H = 22;
 
-        /* ---- 顶部：导航 ---- */
+ /* 顶部导航 */
         var top = new ui.Control({ x: 0, y: 0, width: client.width, height: TOPBAR_H });
         top.onPaint = function (dc) {
             var th = ui.res.theme().value;
@@ -83,19 +83,19 @@
         client.addChild(top);
 
         client.addChild(new ui.controls.Button({
-            x: 8, y: 4, width: 80, height: 26, text: '⬆ 上一级',
+            x: 8, y: 4, width: 80, height: 26, text: '上一级',
             onClick: function () { goUp(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 92, y: 4, width: 80, height: 26, text: '🏠 桌面',
+            x: 92, y: 4, width: 80, height: 26, text: '桌面',
             onClick: function () { navigate(userRoot() + '/Desktop'); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 176, y: 4, width: 80, height: 26, text: '📄 文档',
+            x: 176, y: 4, width: 80, height: 26, text: '文档',
             onClick: function () { navigate(userRoot() + '/Documents'); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 260, y: 4, width: 80, height: 26, text: '💿 系统盘',
+            x: 260, y: 4, width: 80, height: 26, text: '系统盘',
             onClick: function () { navigate('/'); }
         }));
 
@@ -104,7 +104,7 @@
         });
         client.addChild(pathLabel);
 
-        /* ---- 中部：文件列表 ---- */
+ /* 中部文件列表 */
         var listTop = TOPBAR_H;
         var listH = client.height - TOPBAR_H - BOTTOM_H - STATUS_H;
         var list = new ui.controls.ListBox({
@@ -126,7 +126,7 @@
         });
         client.addChild(list);
 
-        /* ---- 底部：文件名 / 类型 / 按钮 ---- */
+ /* 底部文件名 / 类型 / 按钮 */
         var bottomY = client.height - BOTTOM_H - STATUS_H;
 
         client.addChild(new ui.controls.Label({
@@ -183,7 +183,7 @@
                         if (status) { status.setPane('main', '请输入文件名'); }
                         return;
                     }
-                    if (st.filter && v.slice(-st.filter.length).toLowerCase() !== st.filter.toLowerCase()) {
+                    if (st.filter && v.slice(st.filter.length).toLowerCase() !== st.filter.toLowerCase()) {
                         v += st.filter;
                     }
                     accept((st.dir === '/' ? '' : st.dir) + '/' + v);
@@ -210,7 +210,7 @@
         });
         client.addChild(status);
 
-        /* ---- 行为 ---- */
+ /* 行为 */
         function accept(path) {
             var resolved = path;
             /* 没有扩展名且指定了过滤器则补上 */
@@ -248,7 +248,7 @@
                     return r;
                 }
                 var entries = r.value.slice(0);
-                /* 目录在前，按名称排序 */
+ /* 目录在前按名称排序 */
                 entries.sort(function (a, b) {
                     if (a.type !== b.type) { return a.type === 'dir' ? -1 : 1; }
                     return a.name.localeCompare(b.name, 'zh-Hans-CN');
@@ -256,7 +256,7 @@
                 var items = entries.filter(function (e) {
                     if (e.type === 'dir') { return true; }
                     if (!st.filter) { return true; }
-                    return e.name.toLowerCase().slice(-st.filter.length) === st.filter.toLowerCase();
+                    return e.name.toLowerCase().slice(st.filter.length) === st.filter.toLowerCase();
                 }).map(function (e) {
                     var ext = e.name.lastIndexOf('.') >= 0 ? e.name.slice(e.name.lastIndexOf('.')) : '';
                     var type = e.type === 'dir' ? '文件夹' : (ext || '文件');
@@ -264,7 +264,7 @@
                     return {
                         id: e.path,
                         text: e.name.padEnd(28) + '  ' + type.padEnd(10) + '  ' + size,
-                        icon: e.type === 'dir' ? '📁' : '📄',
+                        icon: e.type === 'dir' ? 'folder' : 'file',
                         type: e.type,
                         path: e.path,
                         name: e.name
@@ -303,12 +303,12 @@
         state: function () { return st; }
     };
 
-    /* 注册为应用以便开始菜单显示为"文件对话框"（Windows 也有它的位置），
+ /* 注册为应用以便开始菜单显示为"文件对话框"Windows 也有它的位置
      * 但默认不在开始菜单列出——它由编辑器/文件管理器调用。 */
     var reg = G.EznK.Service && G.EznK.Service.appRegistry;
     if (reg) {
         reg.register({
-            id: 'file-dialog', name: '文件对话框', icon: '🚀',
+            id: 'file-dialog', name: '文件对话框', icon: 'app',
             category: 'system', builtin: true, hidden: true,
             description: '打开 / 另存为对话框'
         });

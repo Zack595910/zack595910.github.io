@@ -37,7 +37,7 @@
     var St = G.EznK.Platform.Storage;
 
     var APP = {
-        id: 'file-manager', displayName: '文件管理器', icon: '[F]',
+        id: 'file-manager', displayName: '文件管理器', icon: 'folder',
         width: 820, height: 540
     };
 
@@ -60,11 +60,11 @@
         return {
             id: 'computer',
             text: '此电脑',
-            icon: '🖥️',
+            icon: 'computer',
             expanded: true,
             children: [
-                { id: 'disk-system', text: '系统盘（IndexedDB）', icon: '💿', children: [] },
-                { id: 'disk-config', text: '系统数据盘（localStorage）', icon: '💾', children: [] }
+                { id: 'disk-system', text: '系统盘（IndexedDB）', icon: 'drive', children: [] },
+                { id: 'disk-config', text: '系统数据盘（localStorage）', icon: 'save', children: [] }
             ]
         };
     }
@@ -73,26 +73,26 @@
         var user = (G.EznK.Service && G.EznK.Service.user && G.EznK.Service.user.currentUser().value)
             ? G.EznK.Service.user.currentUser().value.name : 'User';
         return {
-            id: 'disk-system', text: '系统盘', icon: '💿', expanded: true,
+            id: 'disk-system', text: '系统盘', icon: 'drive', expanded: true,
             children: [
-                { id: 'sys-root', text: '根目录', icon: '💿', data: { path: '/' }, children: [] },
-                { id: 'sys-users', text: '用户', icon: '👤', data: { path: '/Users' }, children: [] },
-                { id: 'sys-desktop', text: '桌面', icon: '📁', data: { path: '/Users/' + user + '/Desktop' }, children: [] },
-                { id: 'sys-docs', text: '文档', icon: '📁', data: { path: '/Users/' + user + '/Documents' }, children: [] },
-                { id: 'sys-programs', text: '程序', icon: '📦', data: { path: '/Programs' }, children: [] },
-                { id: 'sys-system', text: '系统', icon: '⚙️', data: { path: '/System' }, children: [] },
-                { id: 'sys-temp', text: '临时文件', icon: '🗂️', data: { path: '/Temp' }, children: [] }
+                { id: 'sys-root', text: '根目录', icon: 'drive', data: { path: '/' }, children: [] },
+                { id: 'sys-users', text: '用户', icon: 'user', data: { path: '/Users' }, children: [] },
+                { id: 'sys-desktop', text: '桌面', icon: 'folder', data: { path: '/Users/' + user + '/Desktop' }, children: [] },
+                { id: 'sys-docs', text: '文档', icon: 'folder', data: { path: '/Users/' + user + '/Documents' }, children: [] },
+                { id: 'sys-programs', text: '程序', icon: 'package', data: { path: '/Programs' }, children: [] },
+                { id: 'sys-system', text: '系统', icon: 'settings', data: { path: '/System' }, children: [] },
+                { id: 'sys-temp', text: '临时文件', icon: 'registry', data: { path: '/Temp' }, children: [] }
             ]
         };
     }
 
     function configRoot() {
         return {
-            id: 'disk-config', text: '系统数据盘', icon: '💾', expanded: true,
+            id: 'disk-config', text: '系统数据盘', icon: 'save', expanded: true,
             children: [
-                { id: 'cfg-users', text: '用户', icon: '👤', data: { configPath: '/Users' }, children: [] },
-                { id: 'cfg-system', text: '系统', icon: '⚙️', data: { configPath: '/System' }, children: [] },
-                { id: 'cfg-apps', text: '应用', icon: '📦', data: { configPath: '/Apps' }, children: [] }
+                { id: 'cfg-users', text: '用户', icon: 'user', data: { configPath: '/Users' }, children: [] },
+                { id: 'cfg-system', text: '系统', icon: 'settings', data: { configPath: '/System' }, children: [] },
+                { id: 'cfg-apps', text: '应用', icon: 'package', data: { configPath: '/Apps' }, children: [] }
             ]
         };
     }
@@ -106,8 +106,8 @@
         state.cwd = null;
         if (state.pathBar) { state.pathBar.setText('此电脑'); }
         var items = [
-            { id: 'disk-system', text: '系统盘（IndexedDB）', icon: '💿' },
-            { id: 'disk-config', text: '系统数据盘（localStorage）', icon: '💾' }
+            { id: 'disk-system', text: '系统盘（IndexedDB）', icon: 'drive' },
+            { id: 'disk-config', text: '系统数据盘（localStorage）', icon: 'save' }
         ];
         state.list.setItems(items);
         setStatus(items.length + ' 个项目');
@@ -286,12 +286,12 @@
         state._menuY = pos ? pos.y : 200;
         var items = [];
         if (item) {
-            items.push({ text: '打开', icon: '📂', onClick: function () { openSelected(); } });
-            items.push({ text: '打开方式…', icon: '🔗', onClick: function () { showOpenWith(item); } });
+            items.push({ text: '打开', icon: 'folderOpen', onClick: function () { openSelected(); } });
+            items.push({ text: '打开方式…', icon: 'app', onClick: function () { showOpenWith(item); } });
             if (state.view === 'files' && item.path) {
                 items.push({ separator: true });
                 items.push({
-                    text: '重命名', icon: '✏️',
+                    text: '重命名', icon: 'edit',
                     onClick: function () {
                         var d = G.EznK.Shell && G.EznK.Shell.desktop;
                         if (d && d.renameIcon) {
@@ -300,7 +300,7 @@
                     }
                 });
                 items.push({
-                    text: '删除', icon: '🗑️',
+                    text: '删除', icon: 'trash',
                     onClick: function () {
                         var fsvc = G.EznK.Service && G.EznK.Service.file;
                         var pp = fsvc ? fsvc.moveToTrash(item.path) : api.kernel.DeleteFile(item.path);
@@ -312,7 +312,7 @@
             }
             items.push({ separator: true });
             items.push({
-                text: '属性', icon: 'ℹ️',
+                text: '属性', icon: 'info',
                 onClick: function () {
                     var d2 = G.EznK.Shell && G.EznK.Shell.desktop;
                     if (d2 && d2.showProperties) {
@@ -322,10 +322,10 @@
                 }
             });
         } else {
-            items.push({ text: '新建文件夹', icon: '📁', onClick: function () { newFolder(); } });
-            items.push({ text: '新建文本文件', icon: '📄', onClick: function () { newFile(); } });
+            items.push({ text: '新建文件夹', icon: 'folder', onClick: function () { newFolder(); } });
+            items.push({ text: '新建文本文件', icon: 'file', onClick: function () { newFile(); } });
             items.push({ separator: true });
-            items.push({ text: '刷新', icon: '🔄', onClick: function () { refresh(); } });
+            items.push({ text: '刷新', icon: 'refresh', onClick: function () { refresh(); } });
         }
         ui.ContextMenu.Show({ x: state._menuX, y: state._menuY, items: items });
         return CORE.ok(true);

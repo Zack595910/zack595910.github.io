@@ -1,23 +1,23 @@
 /* =====================================================================
- * EZNT - 生态系统原生技术
+ * EZNT 生态系统原生技术
  * EznK 架构 | L6 应用层
  *
- *   文件 : js/apps/sys-manager.js
+ * 文件 : js/apps/sysmanager.js
  *   模块 : EznK.Apps.sysManager
  *   层级 : L6 应用层
  *
- * ---------------------------------------------------------------------
+ * 
  * System Control —— 完整对齐 PTD.html 的 sysmanager
- * ---------------------------------------------------------------------
- *   PTD 的 System Control 是一个 .sys 系统级脚本编辑器：
- *     · 菜单栏：文件（新建 / 打开 / 保存 / 另存为 / 关闭）
- *               运行（运行当前脚本 / 安装为系统更新）
- *     · 工具栏：▶ 运行   📦 安装更新   + 标题文字
- *     · 编辑器：等宽字体、多行
- *     · 状态栏：文件名 / 行:列 / ".sys 系统级脚本"
- *     · 快捷键：Ctrl+S 保存、F5 运行
+ * 
+ * PTD 的 System Control 是一个 .sys 系统级脚本编辑器
+ * · 菜单栏文件新建 / 打开 / 保存 / 另存为 / 关闭
+ * 运行运行当前脚本 / 安装为系统更新
+ * · 工具栏 运行 安装更新 + 标题文字
+ * · 编辑器等宽字体、多行
+ * · 状态栏文件名 / 行:列 / ".sys 系统级脚本"
+ * · 快捷键Ctrl+S 保存、F5 运行
  *
- *   脚本执行通过 EznK.Runtime.sys —— 也就是内核的 sys 生态，
+ * 脚本执行通过 EznK.Runtime.sys —— 也就是内核的 sys 生态
  *   与 PTD 的 `_SYS` 全局对象等价。
  * ===================================================================== */
 
@@ -34,7 +34,7 @@
     var APP = {
         id: 'sysmanager',
         displayName: 'System Control',
-        icon: '⚡',
+        icon: 'sys',
         width: 800,
         height: 580
     };
@@ -91,7 +91,7 @@
             /* 用菜单选择 */
             var items = sysFiles.map(function (f) {
                 return {
-                    text: '📄  ' + f.name,
+                    text: '' + f.name,
                     onClick: function () { loadFile(f.path); }
                 };
             });
@@ -149,9 +149,9 @@
         notify('正在运行脚本…');
         return Promise.resolve(runtime.execute(code, { skipChain: true })).then(function (r) {
             if (r.status === S.OK) {
-                notify('✅ 脚本执行完成');
+                notify('脚本执行完成');
             } else {
-                notify('❌ 执行失败：' + (r.reason || ''), 'error');
+                notify('执行失败：' + (r.reason || ''), 'error');
             }
             return r;
         });
@@ -168,9 +168,9 @@
         notify('正在安装为系统更新…');
         return Promise.resolve(runtime.installAsUpdate(name, code)).then(function (r) {
             if (r.status === S.OK) {
-                notify('📦 已安装为系统更新：' + name);
+                notify('已安装为系统更新：' + name);
             } else {
-                notify('❌ 安装失败：' + (r.reason || ''), 'error');
+                notify('安装失败：' + (r.reason || ''), 'error');
             }
             return r;
         });
@@ -219,33 +219,33 @@
 
         var MENU_H = 24, BAR_H = 30, STATUS_H = 22;
 
-        /* ---- 菜单栏 ---- */
+ /* 菜单栏 */
         var menu = new ui.controls.Menu({
             x: 0, y: 0, width: client.width,
             menus: [
                 {
                     id: 'file', text: '文件',
                     items: [
-                        { id: 'new', text: '新建', icon: '📄', onClick: function () { newFile(); } },
-                        { id: 'open', text: '打开…', icon: '📂', onClick: function () { openFile(); } },
-                        { id: 'save', text: '保存', shortcut: 'Ctrl+S', icon: '💾', onClick: function () { saveFile(); } },
-                        { id: 'saveas', text: '另存为…', icon: '📋', onClick: function () { saveAs(); } },
+                        { id: 'new', text: '新建', icon: 'file', onClick: function () { newFile(); } },
+                        { id: 'open', text: '打开…', icon: 'folderOpen', onClick: function () { openFile(); } },
+                        { id: 'save', text: '保存', shortcut: 'Ctrl+S', icon: 'save', onClick: function () { saveFile(); } },
+                        { id: 'saveas', text: '另存为…', icon: 'policy', onClick: function () { saveAs(); } },
                         { separator: true },
-                        { id: 'close', text: '关闭', icon: '✕', onClick: function () { win.destroy(); } }
+                        { id: 'close', text: '关闭', icon: 'close', onClick: function () { win.destroy(); } }
                     ]
                 },
                 {
                     id: 'run', text: '运行',
                     items: [
-                        { id: 'runcur', text: '运行当前脚本', shortcut: 'F5', icon: '▶', onClick: function () { runCurrent(); } },
-                        { id: 'install', text: '安装为系统更新', icon: '📦', onClick: function () { installUpdate(); } }
+                        { id: 'runcur', text: '运行当前脚本', shortcut: 'F5', icon: 'forward', onClick: function () { runCurrent(); } },
+                        { id: 'install', text: '安装为系统更新', icon: 'package', onClick: function () { installUpdate(); } }
                     ]
                 }
             ]
         });
         client.addChild(menu);
 
-        /* ---- 工具栏 ---- */
+ /* 工具栏 */
         var bar = new ui.Control({ x: 0, y: MENU_H, width: client.width, height: BAR_H });
         bar.onPaint = function (dc) {
             var th = ui.res.theme().value;
@@ -253,25 +253,25 @@
             ezn32.api.gdi.DrawLine(dc, 0, bar.height - 1, bar.width, bar.height - 1, th.border, 1);
             ezn32.api.gdi.SelectObject(dc, ui.res.font('ui'));
             ezn32.api.gdi.SetTextColor(dc, th.textSecondary);
-            ezn32.api.gdi.DrawText(dc, '⚡ System Control - 系统级脚本引擎', 260, 8);
+            ezn32.api.gdi.DrawText(dc, 'System Control - 系统级脚本引擎', 260, 8);
         };
         client.addChild(bar);
 
         client.addChild(new ui.controls.Button({
-            x: 6, y: MENU_H + 3, width: 90, height: 24, text: '▶  运行',
+            x: 6, y: MENU_H + 3, width: 90, height: 24, text: '运行',
             variant: 'primary',
             onClick: function () { runCurrent(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 102, y: MENU_H + 3, width: 120, height: 24, text: '📦  安装更新',
+            x: 102, y: MENU_H + 3, width: 120, height: 24, text: '安装更新',
             onClick: function () { installUpdate(); }
         }));
         client.addChild(new ui.controls.Button({
-            x: 228, y: MENU_H + 3, width: 90, height: 24, text: '💾  保存',
+            x: 228, y: MENU_H + 3, width: 90, height: 24, text: '保存',
             onClick: function () { saveFile(); }
         }));
 
-        /* ---- 编辑器 ---- */
+ /* 编辑器 */
         var edit = new ui.controls.Edit({
             x: 0, y: MENU_H + BAR_H,
             width: client.width,
@@ -294,7 +294,7 @@
             return r;
         };
 
-        /* ---- 状态栏 ---- */
+ /* 状态栏 */
         var status = new ui.controls.StatusBar({
             x: 0, y: client.height - STATUS_H, width: client.width, height: STATUS_H,
             panes: [

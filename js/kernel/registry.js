@@ -385,8 +385,17 @@
     }
 
     function rsList(path) {
-        var p = normalize(path === undefined ? '' : path);
-        if (p === null) { return fail(S.EINVAL, { reason: 'invalid registry path' }); }
+        /* 空路径 = 根节点（列出所有根键）。normalize('') 会返回 null，
+         * 这里特判，否则注册表编辑器的树永远是空的。 */
+        var raw = (path === undefined || path === null) ? '' : String(path);
+        var cleaned = raw.replace(/[\\/]+/g, '');
+        var p;
+        if (cleaned === '') {
+            p = '';
+        } else {
+            p = normalize(raw);
+            if (p === null) { return fail(S.EINVAL, { reason: 'invalid registry path' }); }
+        }
         var node = p === '' ? tree : (function () {
             var w = walk(p);
             return w.found ? w.node : undefined;
