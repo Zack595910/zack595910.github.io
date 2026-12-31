@@ -264,7 +264,7 @@
 <!-- 独立虚拟键盘面板 (全尺寸 108 键 + 增强布局) -->
 <div id="vk-panel">
   <div id="vk-header">
-    <span>虚拟键盘 (108键)</span>
+    <span>虚拟键盘（紧凑触摸布局）</span>
     <span id="vk-close">✕</span>
   </div>
   <div id="vk-body"></div>
@@ -712,62 +712,144 @@ async function startMachine() {
 
 function setLed(kind) { const led = $('led-power'); led.className = 'led'; if (kind === 'run') led.classList.add('run'); else if (kind === 'on') led.classList.add('on'); }
 
-// ── SCANCODE 映射 (标准 108 键) ──
-const SCANCODE_MAP = {
-  'Escape':0x01,
-  'F1':0x3B,'F2':0x3C,'F3':0x3D,'F4':0x3E,'F5':0x3F,'F6':0x40,'F7':0x41,'F8':0x42,'F9':0x43,'F10':0x44,'F11':0x57,'F12':0x58,
-  'Digit1':0x02,'Digit2':0x03,'Digit3':0x04,'Digit4':0x05,'Digit5':0x06,'Digit6':0x07,'Digit7':0x08,'Digit8':0x09,'Digit9':0x0A,'Digit0':0x0B,
-  'Minus':0x0C,'Equal':0x0D,'Backspace':0x0E,
-  'KeyQ':0x10,'KeyW':0x11,'KeyE':0x12,'KeyR':0x13,'KeyT':0x14,'KeyY':0x15,'KeyU':0x16,'KeyI':0x17,'KeyO':0x18,'KeyP':0x19,
-  'BracketLeft':0x1A,'BracketRight':0x1B,'Enter':0x1C,
-  'ControlLeft':0x1D,
-  'KeyA':0x1E,'KeyS':0x1F,'KeyD':0x20,'KeyF':0x21,'KeyG':0x22,'KeyH':0x23,'KeyJ':0x24,'KeyK':0x25,'KeyL':0x26,
-  'Semicolon':0x27,'Quote':0x28,'Backquote':0x29,'ShiftLeft':0x2A,'Backslash':0x2B,
-  'KeyZ':0x2C,'KeyX':0x2D,'KeyC':0x2E,'KeyV':0x2F,'KeyB':0x30,'KeyN':0x31,'KeyM':0x32,
-  'Comma':0x33,'Period':0x34,'Slash':0x35,'ShiftRight':0x36,
-  'NumpadMultiply':0x37,'AltLeft':0x38,'Space':0x39,'CapsLock':0x3A,
-  'NumLock':0x45,'ScrollLock':0x46,
-  'Numpad7':0x47,'Numpad8':0x48,'Numpad9':0x49,'NumpadSubtract':0x4A,
-  'Numpad4':0x4B,'Numpad5':0x4C,'Numpad6':0x4D,'NumpadAdd':0x4E,
-  'Numpad1':0x4F,'Numpad2':0x50,'Numpad3':0x51,'Numpad0':0x52,'NumpadDecimal':0x53,
-  'NumpadEnter':0x1C,'NumpadDivide':0x35,
-  'ArrowUp':0x48,'ArrowDown':0x50,'ArrowLeft':0x4B,'ArrowRight':0x4D,
-  'Insert':0x52,'Delete':0x53,'Home':0x47,'End':0x4F,'PageUp':0x49,'PageDown':0x51,
-  'MetaLeft':0x5B,'MetaRight':0x5C,'ContextMenu':0x5D,
-  'AltRight':0x38,'ControlRight':0x1D,
-  'PrintScreen':0x37,'Pause':0x45,
+// ── 键盘扫描码（Set 1；扩展键使用 E0 前缀） ──
+// scan: 基础扫描码；ext: 是否为 E0 扩展键。
+// 特殊复合序列（PrintScreen / Pause）单独处理。
+const KEY_INFO = {
+  Escape:{scan:0x01},
+  Digit1:{scan:0x02,normal:'1',shift:'!'}, Digit2:{scan:0x03,normal:'2',shift:'@'},
+  Digit3:{scan:0x04,normal:'3',shift:'#'}, Digit4:{scan:0x05,normal:'4',shift:'$'},
+  Digit5:{scan:0x06,normal:'5',shift:'%'}, Digit6:{scan:0x07,normal:'6',shift:'^'},
+  Digit7:{scan:0x08,normal:'7',shift:'&'}, Digit8:{scan:0x09,normal:'8',shift:'*'},
+  Digit9:{scan:0x0A,normal:'9',shift:'('}, Digit0:{scan:0x0B,normal:'0',shift:')'},
+  Minus:{scan:0x0C,normal:'-',shift:'_'}, Equal:{scan:0x0D,normal:'=',shift:'+'},
+  Backspace:{scan:0x0E}, Tab:{scan:0x0F},
+  KeyQ:{scan:0x10,normal:'Q',shift:'Q'}, KeyW:{scan:0x11,normal:'W',shift:'W'},
+  KeyE:{scan:0x12,normal:'E',shift:'E'}, KeyR:{scan:0x13,normal:'R',shift:'R'},
+  KeyT:{scan:0x14,normal:'T',shift:'T'}, KeyY:{scan:0x15,normal:'Y',shift:'Y'},
+  KeyU:{scan:0x16,normal:'U',shift:'U'}, KeyI:{scan:0x17,normal:'I',shift:'I'},
+  KeyO:{scan:0x18,normal:'O',shift:'O'}, KeyP:{scan:0x19,normal:'P',shift:'P'},
+  BracketLeft:{scan:0x1A,normal:'[',shift:'{'}, BracketRight:{scan:0x1B,normal:']',shift:'}'},
+  Enter:{scan:0x1C}, ControlLeft:{scan:0x1D},
+  KeyA:{scan:0x1E,normal:'A',shift:'A'}, KeyS:{scan:0x1F,normal:'S',shift:'S'},
+  KeyD:{scan:0x20,normal:'D',shift:'D'}, KeyF:{scan:0x21,normal:'F',shift:'F'},
+  KeyG:{scan:0x22,normal:'G',shift:'G'}, KeyH:{scan:0x23,normal:'H',shift:'H'},
+  KeyJ:{scan:0x24,normal:'J',shift:'J'}, KeyK:{scan:0x25,normal:'K',shift:'K'},
+  KeyL:{scan:0x26,normal:'L',shift:'L'},
+  Semicolon:{scan:0x27,normal:';',shift:':'}, Quote:{scan:0x28,normal:"'",shift:'"'},
+  Backquote:{scan:0x29,normal:'`',shift:'~'}, ShiftLeft:{scan:0x2A},
+  Backslash:{scan:0x2B,normal:'\\',shift:'|'},
+  KeyZ:{scan:0x2C,normal:'Z',shift:'Z'}, KeyX:{scan:0x2D,normal:'X',shift:'X'},
+  KeyC:{scan:0x2E,normal:'C',shift:'C'}, KeyV:{scan:0x2F,normal:'V',shift:'V'},
+  KeyB:{scan:0x30,normal:'B',shift:'B'}, KeyN:{scan:0x31,normal:'N',shift:'N'},
+  KeyM:{scan:0x32,normal:'M',shift:'M'},
+  Comma:{scan:0x33,normal:',',shift:'<'}, Period:{scan:0x34,normal:'.',shift:'>'},
+  Slash:{scan:0x35,normal:'/',shift:'?'}, ShiftRight:{scan:0x36},
+  AltLeft:{scan:0x38}, Space:{scan:0x39}, CapsLock:{scan:0x3A},
+  F1:{scan:0x3B},F2:{scan:0x3C},F3:{scan:0x3D},F4:{scan:0x3E},
+  F5:{scan:0x3F},F6:{scan:0x40},F7:{scan:0x41},F8:{scan:0x42},
+  F9:{scan:0x43},F10:{scan:0x44},F11:{scan:0x57},F12:{scan:0x58},
+  PrintScreen:{special:'printscreen'}, ScrollLock:{scan:0x46}, Pause:{special:'pause'},
+  Insert:{scan:0x52,ext:true}, Delete:{scan:0x53,ext:true},
+  Home:{scan:0x47,ext:true}, End:{scan:0x4F,ext:true},
+  PageUp:{scan:0x49,ext:true}, PageDown:{scan:0x51,ext:true},
+  ArrowUp:{scan:0x48,ext:true}, ArrowDown:{scan:0x50,ext:true},
+  ArrowLeft:{scan:0x4B,ext:true}, ArrowRight:{scan:0x4D,ext:true},
+  ControlRight:{scan:0x1D,ext:true}, AltRight:{scan:0x38,ext:true},
+  MetaLeft:{scan:0x5B,ext:true}, MetaRight:{scan:0x5C,ext:true},
+  ContextMenu:{scan:0x5D,ext:true}
 };
 
+const MODIFIER_KEYS = new Set([
+  'ControlLeft','ControlRight','AltLeft','AltRight','MetaLeft','MetaRight',
+  'ShiftLeft','ShiftRight'
+]);
+const SHIFT_KEYS = new Set(['ShiftLeft','ShiftRight']);
+const MODIFIER_LABELS = {
+  ControlLeft:'Ctrl',ControlRight:'Ctrl',AltLeft:'Alt',AltRight:'Alt',
+  MetaLeft:'Win',MetaRight:'Win',ShiftLeft:'Shift',ShiftRight:'Shift'
+};
+
+function keyDownBytes(key) {
+  const info = KEY_INFO[key];
+  if (!info) return [];
+  if (info.special === 'printscreen') return [0xE0,0x2A,0xE0,0x37];
+  if (info.special === 'pause') return [0xE1,0x1D,0x45,0xE1,0x9D,0xC5];
+  return info.ext ? [0xE0,info.scan] : [info.scan];
+}
+function keyUpBytes(key) {
+  const info = KEY_INFO[key];
+  if (!info) return [];
+  if (info.special === 'printscreen') return [0xE0,0xB7,0xE0,0xAA];
+  if (info.special === 'pause') return [];
+  return info.ext ? [0xE0,info.scan | 0x80] : [info.scan | 0x80];
+}
+function sendBytes(bytes) {
+  if (!emulator || !bytes.length) return;
+  try { emulator.keyboard_send_scancodes(bytes); }
+  catch (err) { log('键盘发送失败：' + err.message, 'err'); }
+}
+function sendKeyTap(key) {
+  sendBytes([...keyDownBytes(key), ...keyUpBytes(key)]);
+}
+function sendKeyCombo(modifiers, key) {
+  const down = [];
+  const up = [];
+  modifiers.forEach(k => down.push(...keyDownBytes(k)));
+  down.push(...keyDownBytes(key));
+  up.push(...keyUpBytes(key));
+  [...modifiers].reverse().forEach(k => up.push(...keyUpBytes(k)));
+  sendBytes([...down, ...up]);
+}
+
+// 物理键盘：发送真实的 down/up，避免按住时被错误地变成点按。
 function bindInput(el) {
-  if (el._c7bound) return; el._c7bound = true;
-  el.addEventListener('keydown', (e) => {
+  if (el._c7bound) return;
+  el._c7bound = true;
+  const pressed = new Set();
+  el.addEventListener('keydown', e => {
     if (!emulator) return;
-    const sc = SCANCODE_MAP[e.code];
-    if (sc !== undefined) {
-      try { emulator.keyboard_send_scancodes([sc]); } catch(err) {}
+    if (e.code === 'CapsLock') {
+      capsLockOn = e.getModifierState ? e.getModifierState('CapsLock') : !capsLockOn;
+      updateVKUI();
+    }
+    const bytes = keyDownBytes(e.code);
+    if (bytes.length) {
+      if (!e.repeat || !pressed.has(e.code)) sendBytes(bytes);
+      pressed.add(e.code);
       e.preventDefault();
     }
   });
-  el.addEventListener('keyup', (e) => {
+  el.addEventListener('keyup', e => {
     if (!emulator) return;
-    const sc = SCANCODE_MAP[e.code];
-    if (sc !== undefined) {
-      try { emulator.keyboard_send_scancodes([sc | 0x80]); } catch(err) {}
+    const bytes = keyUpBytes(e.code);
+    if (bytes.length) {
+      sendBytes(bytes);
+      pressed.delete(e.code);
+      if (e.code === 'CapsLock' && e.getModifierState) {
+        capsLockOn = e.getModifierState('CapsLock');
+        updateVKUI();
+      }
       e.preventDefault();
     }
   });
-  el.addEventListener('mousemove', (e) => {
-    if (!emulator) return;
-    try { emulator.mouse_set_status([0, 0, (e.buttons & 1) ? 1 : 0, (e.buttons & 4) ? 1 : 0, (e.buttons & 2) ? 1 : 0, 0]); } catch(err) {}
+  el.addEventListener('blur', () => {
+    // 避免焦点切换时修饰键卡在按下状态。
+    pressed.forEach(k => sendBytes(keyUpBytes(k)));
+    pressed.clear();
   });
-  el.addEventListener('mousedown', (e) => {
+  el.addEventListener('mousemove', e => {
     if (!emulator) return;
-    try { emulator.mouse_set_status([0, 0, (e.buttons & 1) ? 1 : 0, (e.buttons & 4) ? 1 : 0, (e.buttons & 2) ? 1 : 0, 0]); } catch(err) {}
+    try { emulator.mouse_set_status([0,0,(e.buttons&1)?1:0,(e.buttons&4)?1:0,(e.buttons&2)?1:0,0]); } catch(err) {}
+  });
+  el.addEventListener('mousedown', e => {
+    if (!emulator) return;
+    try { emulator.mouse_set_status([0,0,(e.buttons&1)?1:0,(e.buttons&4)?1:0,(e.buttons&2)?1:0,0]); } catch(err) {}
     e.preventDefault();
   });
   el.addEventListener('mouseup', () => {
     if (!emulator) return;
-    try { emulator.mouse_set_status([0, 0, 0, 0, 0, 0]); } catch(err) {}
+    try { emulator.mouse_set_status([0,0,0,0,0,0]); } catch(err) {}
   });
 }
 
@@ -805,111 +887,147 @@ $('btn-reset-defaults').onclick = () => { cfg = { ...DEFAULT_CFG }; writeCfgToUI
 $('btn-open-downloader').onclick = () => { openModal('downloadModal'); };
 $('btn-open-files').onclick = () => { openModal('fileModal'); renderFileManager(); };
 
-// ── 发送 Ctrl+Alt+Delete 按钮 ──
+// Ctrl+Alt+Delete：Delete 是 E0 53 扩展键，按下后按逆序释放。
 $('btn-send-cad').onclick = () => {
   if (!emulator) { log('虚拟机未运行，无法发送组合键', 'warn'); return; }
-  try {
-    const codes = [
-      0x1D, 0x38, 0x53,
-      0xD3, 0xB8, 0x9D
-    ];
-    emulator.keyboard_send_scancodes(codes);
-    log('已发送 Ctrl+Alt+Delete', 'success');
-  } catch (e) {
-    log('发送失败: ' + e.message, 'err');
-  }
+  sendKeyCombo(['ControlLeft','AltLeft'],'Delete');
+  log('已发送 Ctrl+Alt+Delete', 'success');
 };
 
-// ─── 紧凑型全 108 键虚拟键盘 ───
+// ─── 紧凑型触摸键盘：去除数字小键盘数字，保留全部导航键 ───
 const vkPanel = $('vk-panel');
 const vkBody = $('vk-body');
 let vkVisible = false;
+let latchedMods = [];
+let shiftLocked = false;
+let shiftLastTap = 0;
+let capsLockOn = false;
 
-// 紧凑布局：按键精简为符号或缩写
 const vkLayout = [
-  // 行 1: F 行
   [
-    {k:'Escape', l:'Esc'},
-    {k:'F1', l:'F1'}, {k:'F2', l:'F2'}, {k:'F3', l:'F3'}, {k:'F4', l:'F4'},
-    {k:'F5', l:'F5'}, {k:'F6', l:'F6'}, {k:'F7', l:'F7'}, {k:'F8', l:'F8'},
-    {k:'F9', l:'F9'}, {k:'F10', l:'F10'}, {k:'F11', l:'F11'}, {k:'F12', l:'F12'}
+    {k:'Escape',l:'Esc'}, {k:'F1',l:'F1'}, {k:'F2',l:'F2'}, {k:'F3',l:'F3'}, {k:'F4',l:'F4'},
+    {k:'F5',l:'F5'}, {k:'F6',l:'F6'}, {k:'F7',l:'F7'}, {k:'F8',l:'F8'},
+    {k:'F9',l:'F9'}, {k:'F10',l:'F10'}, {k:'F11',l:'F11'}, {k:'F12',l:'F12'},
+    {k:'PrintScreen',l:'PrtSc'}, {k:'ScrollLock',l:'ScrLk'}, {k:'Pause',l:'Pause'}
   ],
-  // 行 2: 数字行
   [
-    {k:'Backquote', l:'`'}, {k:'Digit1', l:'1'}, {k:'Digit2', l:'2'}, {k:'Digit3', l:'3'},
-    {k:'Digit4', l:'4'}, {k:'Digit5', l:'5'}, {k:'Digit6', l:'6'}, {k:'Digit7', l:'7'},
-    {k:'Digit8', l:'8'}, {k:'Digit9', l:'9'}, {k:'Digit0', l:'0'}, {k:'Minus', l:'-'},
-    {k:'Equal', l:'='}, {k:'Backspace', l:'⌫'},
-    {k:'Insert', l:'Ins'}, {k:'Home', l:'Home'}, {k:'PageUp', l:'PgUp'}
+    {k:'Backquote',l:'`'}, {k:'Digit1',l:'1'}, {k:'Digit2',l:'2'}, {k:'Digit3',l:'3'},
+    {k:'Digit4',l:'4'}, {k:'Digit5',l:'5'}, {k:'Digit6',l:'6'}, {k:'Digit7',l:'7'},
+    {k:'Digit8',l:'8'}, {k:'Digit9',l:'9'}, {k:'Digit0',l:'0'}, {k:'Minus',l:'-'},
+    {k:'Equal',l:'='}, {k:'Backspace',l:'⌫'}, {k:'Insert',l:'Ins'}, {k:'Home',l:'Home'}, {k:'PageUp',l:'PgUp'}
   ],
-  // 行 3: QWERTY
   [
-    {k:'Tab', l:'Tab'}, {k:'KeyQ', l:'Q'}, {k:'KeyW', l:'W'}, {k:'KeyE', l:'E'}, {k:'KeyR', l:'R'},
-    {k:'KeyT', l:'T'}, {k:'KeyY', l:'Y'}, {k:'KeyU', l:'U'}, {k:'KeyI', l:'I'}, {k:'KeyO', l:'O'},
-    {k:'KeyP', l:'P'}, {k:'BracketLeft', l:'['}, {k:'BracketRight', l:']'}, {k:'Backslash', l:'\\'},
-    {k:'Delete', l:'Del'}, {k:'End', l:'End'}, {k:'PageDown', l:'PgDn'}
+    {k:'Tab',l:'Tab'}, {k:'KeyQ',l:'Q'}, {k:'KeyW',l:'W'}, {k:'KeyE',l:'E'}, {k:'KeyR',l:'R'},
+    {k:'KeyT',l:'T'}, {k:'KeyY',l:'Y'}, {k:'KeyU',l:'U'}, {k:'KeyI',l:'I'}, {k:'KeyO',l:'O'},
+    {k:'KeyP',l:'P'}, {k:'BracketLeft',l:'['}, {k:'BracketRight',l:']'}, {k:'Backslash',l:'\\'},
+    {k:'Delete',l:'Del'}, {k:'End',l:'End'}, {k:'PageDown',l:'PgDn'}
   ],
-  // 行 4: ASDF
   [
-    {k:'CapsLock', l:'Caps'}, {k:'KeyA', l:'A'}, {k:'KeyS', l:'S'}, {k:'KeyD', l:'D'}, {k:'KeyF', l:'F'},
-    {k:'KeyG', l:'G'}, {k:'KeyH', l:'H'}, {k:'KeyJ', l:'J'}, {k:'KeyK', l:'K'}, {k:'KeyL', l:'L'},
-    {k:'Semicolon', l:';'}, {k:'Quote', l:"'"}, {k:'Enter', l:'Enter'}
+    {k:'CapsLock',l:'Caps'}, {k:'KeyA',l:'A'}, {k:'KeyS',l:'S'}, {k:'KeyD',l:'D'}, {k:'KeyF',l:'F'},
+    {k:'KeyG',l:'G'}, {k:'KeyH',l:'H'}, {k:'KeyJ',l:'J'}, {k:'KeyK',l:'K'}, {k:'KeyL',l:'L'},
+    {k:'Semicolon',l:';'}, {k:'Quote',l:"'"}, {k:'Enter',l:'Enter'}
   ],
-  // 行 5: ZXCV
   [
-    {k:'ShiftLeft', l:'Shift'}, {k:'KeyZ', l:'Z'}, {k:'KeyX', l:'X'}, {k:'KeyC', l:'C'}, {k:'KeyV', l:'V'},
-    {k:'KeyB', l:'B'}, {k:'KeyN', l:'N'}, {k:'KeyM', l:'M'}, {k:'Comma', l:','}, {k:'Period', l:'.'},
-    {k:'Slash', l:'/'}, {k:'ShiftRight', l:'Shift'}
+    {k:'ShiftLeft',l:'Shift'}, {k:'KeyZ',l:'Z'}, {k:'KeyX',l:'X'}, {k:'KeyC',l:'C'}, {k:'KeyV',l:'V'},
+    {k:'KeyB',l:'B'}, {k:'KeyN',l:'N'}, {k:'KeyM',l:'M'}, {k:'Comma',l:','}, {k:'Period',l:'.'},
+    {k:'Slash',l:'/'}, {k:'ShiftRight',l:'Shift'}
   ],
-  // 行 6: 底部控制 + 方向 + 小键盘
   [
-    {k:'ControlLeft', l:'Ctrl'}, {k:'MetaLeft', l:'Win'}, {k:'AltLeft', l:'Alt'},
-    {k:'Space', l:'Space', flex:'3'},
-    {k:'AltRight', l:'Alt'}, {k:'MetaRight', l:'Win'}, {k:'ContextMenu', l:'Menu'}, {k:'ControlRight', l:'Ctrl'},
-    {k:'ArrowLeft', l:'←'}, {k:'ArrowDown', l:'↓'}, {k:'ArrowRight', l:'→'},
-    {k:'Numpad7', l:'7'}, {k:'Numpad8', l:'8'}, {k:'Numpad9', l:'9'}, {k:'NumpadAdd', l:'+'}
-  ],
-  // 行 7: 小键盘补充 + 上方向
-  [
-    {k:'NumLock', l:'Num'},
-    {k:'ArrowUp', l:'↑'},
-    {k:'Numpad4', l:'4'}, {k:'Numpad5', l:'5'}, {k:'Numpad6', l:'6'}, {k:'NumpadSubtract', l:'-'},
-    {k:'Numpad1', l:'1'}, {k:'Numpad2', l:'2'}, {k:'Numpad3', l:'3'}, {k:'NumpadEnter', l:'Enter'}
-  ],
-  // 行 8: 小键盘底部
-  [
-    {k:'Numpad0', l:'0'}, {k:'NumpadDecimal', l:'.'}, {k:'NumpadDivide', l:'/'}
+    {k:'ControlLeft',l:'Ctrl'}, {k:'MetaLeft',l:'Win'}, {k:'AltLeft',l:'Alt'},
+    {k:'Space',l:'Space',flex:'3'}, {k:'AltRight',l:'Alt'}, {k:'MetaRight',l:'Win'},
+    {k:'ContextMenu',l:'Menu'}, {k:'ControlRight',l:'Ctrl'},
+    {k:'ArrowLeft',l:'←'}, {k:'ArrowUp',l:'↑'}, {k:'ArrowDown',l:'↓'}, {k:'ArrowRight',l:'→'}
   ]
 ];
+
+function isShiftActive() {
+  return shiftLocked || latchedMods.some(k => SHIFT_KEYS.has(k));
+}
+function updateVKUI() {
+  if (!vkBody) return;
+  vkBody.querySelectorAll('.vk-btn').forEach(btn => {
+    const key = btn.dataset.key;
+    const info = KEY_INFO[key] || {};
+    const active = latchedMods.includes(key) || (SHIFT_KEYS.has(key) && shiftLocked) ||
+      (key === 'CapsLock' && capsLockOn);
+    btn.classList.toggle('latched', active);
+    btn.classList.toggle('caps-on', key === 'CapsLock' && capsLockOn);
+    const normal = btn.dataset.normal || btn.dataset.label;
+    const shifted = btn.dataset.shift;
+    btn.textContent = shifted && isShiftActive() ? shifted : normal;
+    if (SHIFT_KEYS.has(key) && shiftLocked) btn.textContent = '⇧🔒';
+  });
+}
+function handleVKPress(key) {
+  if (!emulator) { log('虚拟机未运行，无法发送按键', 'warn'); return; }
+
+  if (key === 'CapsLock') {
+    sendKeyTap(key);
+    capsLockOn = !capsLockOn;
+    updateVKUI();
+    return;
+  }
+
+  if (SHIFT_KEYS.has(key)) {
+    const now = Date.now();
+    if (shiftLocked) {
+      shiftLocked = false;
+      latchedMods = latchedMods.filter(k => !SHIFT_KEYS.has(k));
+    } else if (shiftLastTap && now - shiftLastTap < 360) {
+      // Windows 触摸键盘：双击 Shift 进入持续大写/上档锁定；再点解除。
+      shiftLocked = true;
+      latchedMods = latchedMods.filter(k => !SHIFT_KEYS.has(k));
+    } else {
+      latchedMods = latchedMods.filter(k => !SHIFT_KEYS.has(k));
+      latchedMods.push(key);
+    }
+    shiftLastTap = now;
+    updateVKUI();
+    return;
+  }
+
+  if (MODIFIER_KEYS.has(key)) {
+    if (latchedMods.includes(key)) latchedMods = latchedMods.filter(k => k !== key);
+    else latchedMods.push(key);
+    updateVKUI();
+    return;
+  }
+
+  const mods = [...latchedMods];
+  if (shiftLocked && !mods.some(k => SHIFT_KEYS.has(k))) mods.push('ShiftLeft');
+  if (mods.length) sendKeyCombo(mods, key);
+  else sendKeyTap(key);
+
+  // 单击锁存的修饰键在目标键发送后自动释放；双击 Shift 锁定则持续保留。
+  latchedMods = latchedMods.filter(k => shiftLocked && SHIFT_KEYS.has(k));
+  updateVKUI();
+}
 
 function initVK() {
   vkBody.innerHTML = '';
   vkLayout.forEach(row => {
     const rowDiv = document.createElement('div');
-    rowDiv.style.display = 'flex';
-    rowDiv.style.width = '100%';
-    rowDiv.style.gap = '2px';
-    rowDiv.style.marginBottom = '2px';
+    rowDiv.className = 'vk-row';
     row.forEach(item => {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = 'vk-btn';
+      btn.dataset.key = item.k;
+      btn.dataset.label = item.l;
+      const info = KEY_INFO[item.k] || {};
+      btn.dataset.normal = info.normal || item.l;
+      if (info.shift) btn.dataset.shift = info.shift;
       btn.textContent = item.l;
       if (item.flex) btn.style.flex = item.flex;
-      const press = (e) => {
+      btn.addEventListener('click', e => {
         e.preventDefault();
-        if (typeof emulator !== 'undefined' && emulator) {
-          const sc = SCANCODE_MAP[item.k];
-          if (sc !== undefined) {
-            try { emulator.keyboard_send_scancodes([sc, sc | 0x80]); } catch(err) {}
-          }
-        }
-      };
-      btn.addEventListener('mousedown', press);
-      btn.addEventListener('touchstart', press, {passive: false});
+        handleVKPress(item.k);
+      });
       rowDiv.appendChild(btn);
     });
     vkBody.appendChild(rowDiv);
   });
+  updateVKUI();
 }
 initVK();
 
@@ -918,28 +1036,34 @@ $('btn-toggle-vk').onclick = () => {
   vkPanel.style.display = vkVisible ? 'flex' : 'none';
   $('btn-toggle-vk').style.background = vkVisible ? '#1d3a34' : '';
 };
-$('vk-close').onclick = () => { vkPanel.style.display = 'none'; vkVisible = false; $('btn-toggle-vk').style.background = ''; };
+$('vk-close').onclick = () => {
+  vkPanel.style.display = 'none'; vkVisible = false;
+  $('btn-toggle-vk').style.background = '';
+  latchedMods = []; shiftLocked = false; shiftLastTap = 0; updateVKUI();
+};
 
 (function makeVKDraggable() {
   const handle = $('vk-header');
   let isDragging = false, startX, startY, origX, origY;
-  
-  handle.addEventListener('mousedown', (e) => {
+  handle.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
     isDragging = true;
     startX = e.clientX; startY = e.clientY;
     const rect = vkPanel.getBoundingClientRect();
     origX = rect.left; origY = rect.top;
     vkPanel.style.bottom = 'auto'; vkPanel.style.right = 'auto';
+    handle.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
-  
-  window.addEventListener('mousemove', (e) => {
+  handle.addEventListener('pointermove', e => {
     if (!isDragging) return;
-    vkPanel.style.left = (origX + e.clientX - startX) + 'px';
-    vkPanel.style.top = (origY + e.clientY - startY) + 'px';
+    const maxX = Math.max(0, window.innerWidth - vkPanel.offsetWidth);
+    const maxY = Math.max(0, window.innerHeight - vkPanel.offsetHeight);
+    vkPanel.style.left = Math.max(0,Math.min(maxX,origX+e.clientX-startX)) + 'px';
+    vkPanel.style.top = Math.max(0,Math.min(maxY,origY+e.clientY-startY)) + 'px';
   });
-  
-  window.addEventListener('mouseup', () => { isDragging = false; });
+  handle.addEventListener('pointerup', () => { isDragging = false; });
+  handle.addEventListener('pointercancel', () => { isDragging = false; });
 })();
 
 (async function init() {
@@ -968,28 +1092,35 @@ $('vk-close').onclick = () => { vkPanel.style.display = 'none'; vkVisible = fals
 <style>
 /* 紧凑型虚拟键盘样式 */
 #vk-panel {
-  position: fixed; z-index: 9999; background: rgba(20, 20, 20, 0.96);
-  border: 2px solid #444; border-radius: 6px; display: none;
-  flex-direction: column; padding: 5px; resize: both; overflow: hidden;
-  min-width: 520px; min-height: 250px; max-width: 700px; max-height: 420px;
-  box-shadow: 0 6px 20px rgba(0,0,0,0.8);
-  top: 50px; left: 50px;
+  position: fixed; z-index: 9999; background: rgba(20,20,20,.97);
+  border: 1px solid #444; border-radius: 6px; display: none;
+  flex-direction: column; padding: 5px; resize: both; overflow: auto;
+  width: min(620px, calc(100vw - 12px)); min-width: min(460px, calc(100vw - 12px));
+  min-height: 250px; max-width: calc(100vw - 12px); max-height: 360px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.8); top: 50px; left: 8px;
 }
 #vk-header {
-  height: 20px; cursor: move; background: #111; border-radius: 3px;
-  margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;
-  padding: 0 6px; font-size: 11px; color: #888; user-select: none;
+  height: 20px; min-height:20px; cursor: move; background:#111; border-radius:3px;
+  margin-bottom:4px; display:flex; align-items:center; justify-content:space-between;
+  padding:0 6px; font-size:11px; color:#888; user-select:none; touch-action:none;
 }
 #vk-close { cursor: pointer; color: #f44747; font-weight: bold; }
 #vk-close:hover { color: #ff8888; }
-#vk-body { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; align-content: flex-start; overflow-y: auto; }
+#vk-body { display:flex; flex-direction:column; gap:2px; flex:1; align-content:flex-start; overflow:auto; }
+.vk-row { display:flex; width:100%; gap:2px; flex:0 0 auto; }
 .vk-btn {
-  background: #2a2a2a; color: #ccc; border: 1px solid #444; border-radius: 3px;
-  padding: 1px 2px; font-family: monospace; font-size: 10px; cursor: pointer;
-  user-select: none; display: flex; align-items: center; justify-content: center;
-  min-width: 24px; height: 22px; flex: 1 0 24px; white-space: nowrap;
+  background:#2a2a2a; color:#ccc; border:1px solid #444; border-radius:3px;
+  padding:1px 2px; font-family:monospace; font-size:10px; cursor:pointer;
+  user-select:none; display:flex; align-items:center; justify-content:center;
+  min-width:0; height:22px; flex:1 1 0; white-space:nowrap; touch-action:manipulation;
 }
-.vk-btn:active { background: #4ec9b0; color: #000; border-color: #4ec9b0; }
+.vk-btn:active { background:#4ec9b0; color:#000; border-color:#4ec9b0; }
+.vk-btn.latched { background:#315d53; color:#fff; border-color:#4ec9b0; box-shadow:inset 0 0 0 1px #4ec9b0; }
+.vk-btn.caps-on { background:#315d53; color:#fff; border-color:#4ec9b0; }
+@media (max-width:520px) {
+  #vk-panel { min-width:0; width:calc(100vw - 8px); left:4px; max-height:360px; }
+  .vk-btn { font-size:9px; height:22px; padding:1px; }
+}
 </style>
 </body>
 </html>
