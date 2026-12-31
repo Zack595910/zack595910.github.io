@@ -714,13 +714,10 @@ function setLed(kind) { const led = $('led-power'); led.className = 'led'; if (k
 
 // ── SCANCODE 映射 (标准 108 键) ──
 const SCANCODE_MAP = {
-  // 功能键
   'Escape':0x01,
   'F1':0x3B,'F2':0x3C,'F3':0x3D,'F4':0x3E,'F5':0x3F,'F6':0x40,'F7':0x41,'F8':0x42,'F9':0x43,'F10':0x44,'F11':0x57,'F12':0x58,
-  // 主键盘数字行
   'Digit1':0x02,'Digit2':0x03,'Digit3':0x04,'Digit4':0x05,'Digit5':0x06,'Digit6':0x07,'Digit7':0x08,'Digit8':0x09,'Digit9':0x0A,'Digit0':0x0B,
   'Minus':0x0C,'Equal':0x0D,'Backspace':0x0E,
-  // 主键盘字母区
   'KeyQ':0x10,'KeyW':0x11,'KeyE':0x12,'KeyR':0x13,'KeyT':0x14,'KeyY':0x15,'KeyU':0x16,'KeyI':0x17,'KeyO':0x18,'KeyP':0x19,
   'BracketLeft':0x1A,'BracketRight':0x1B,'Enter':0x1C,
   'ControlLeft':0x1D,
@@ -729,27 +726,18 @@ const SCANCODE_MAP = {
   'KeyZ':0x2C,'KeyX':0x2D,'KeyC':0x2E,'KeyV':0x2F,'KeyB':0x30,'KeyN':0x31,'KeyM':0x32,
   'Comma':0x33,'Period':0x34,'Slash':0x35,'ShiftRight':0x36,
   'NumpadMultiply':0x37,'AltLeft':0x38,'Space':0x39,'CapsLock':0x3A,
-  // 数字小键盘
   'NumLock':0x45,'ScrollLock':0x46,
   'Numpad7':0x47,'Numpad8':0x48,'Numpad9':0x49,'NumpadSubtract':0x4A,
   'Numpad4':0x4B,'Numpad5':0x4C,'Numpad6':0x4D,'NumpadAdd':0x4E,
   'Numpad1':0x4F,'Numpad2':0x50,'Numpad3':0x51,'Numpad0':0x52,'NumpadDecimal':0x53,
-  // 扩展键
-  'NumpadEnter':0x1C, // 小键盘回车 (扩展)
-  'NumpadDivide':0x35, // 小键盘除
-  // 方向键
+  'NumpadEnter':0x1C,'NumpadDivide':0x35,
   'ArrowUp':0x48,'ArrowDown':0x50,'ArrowLeft':0x4B,'ArrowRight':0x4D,
-  // 导航键
   'Insert':0x52,'Delete':0x53,'Home':0x47,'End':0x4F,'PageUp':0x49,'PageDown':0x51,
-  // 其他
   'MetaLeft':0x5B,'MetaRight':0x5C,'ContextMenu':0x5D,
-  'AltRight':0x38, // 右Alt (扩展)
-  'ControlRight':0x1D, // 右Ctrl (扩展)
-  'PrintScreen':0x37, // 实际是 * 但无关紧要
-  'Pause':0x45, // 用 NumLock 代替
+  'AltRight':0x38,'ControlRight':0x1D,
+  'PrintScreen':0x37,'Pause':0x45,
 };
 
-// ── 键盘事件绑定 (使用 scancode) ──
 function bindInput(el) {
   if (el._c7bound) return; el._c7bound = true;
   el.addEventListener('keydown', (e) => {
@@ -821,10 +809,9 @@ $('btn-open-files').onclick = () => { openModal('fileModal'); renderFileManager(
 $('btn-send-cad').onclick = () => {
   if (!emulator) { log('虚拟机未运行，无法发送组合键', 'warn'); return; }
   try {
-    // 发送 Ctrl (0x1D) + Alt (0x38) + Delete (0x53) 的按下和释放
     const codes = [
-      0x1D, 0x38, 0x53, // 按下 Ctrl, Alt, Delete
-      0xD3, 0xB8, 0x9D  // 释放 Delete, Alt, Ctrl (加 0x80)
+      0x1D, 0x38, 0x53,
+      0xD3, 0xB8, 0x9D
     ];
     emulator.keyboard_send_scancodes(codes);
     log('已发送 Ctrl+Alt+Delete', 'success');
@@ -833,73 +820,76 @@ $('btn-send-cad').onclick = () => {
   }
 };
 
-// ─── 虚拟键盘 (全 108 键) ───
+// ─── 紧凑型全 108 键虚拟键盘 ───
 const vkPanel = $('vk-panel');
 const vkBody = $('vk-body');
 let vkVisible = false;
 
-// 布局定义：按标准键盘排列（全尺寸包括 F 行、数字小键盘、方向键、导航键）
+// 紧凑布局：按键精简为符号或缩写
 const vkLayout = [
-  // 行 1: Esc + F1-F12
+  // 行 1: F 行
   [
     {k:'Escape', l:'Esc'},
     {k:'F1', l:'F1'}, {k:'F2', l:'F2'}, {k:'F3', l:'F3'}, {k:'F4', l:'F4'},
     {k:'F5', l:'F5'}, {k:'F6', l:'F6'}, {k:'F7', l:'F7'}, {k:'F8', l:'F8'},
     {k:'F9', l:'F9'}, {k:'F10', l:'F10'}, {k:'F11', l:'F11'}, {k:'F12', l:'F12'}
   ],
-  // 行 2: ` 1-0 - = Backspace + 小键盘
+  // 行 2: 数字行
   [
     {k:'Backquote', l:'`'}, {k:'Digit1', l:'1'}, {k:'Digit2', l:'2'}, {k:'Digit3', l:'3'},
     {k:'Digit4', l:'4'}, {k:'Digit5', l:'5'}, {k:'Digit6', l:'6'}, {k:'Digit7', l:'7'},
     {k:'Digit8', l:'8'}, {k:'Digit9', l:'9'}, {k:'Digit0', l:'0'}, {k:'Minus', l:'-'},
-    {k:'Equal', l:'='}, {k:'Backspace', l:'⌫'}, {k:'Insert', l:'Ins'}, {k:'Home', l:'Home'}, {k:'PageUp', l:'PgUp'},
+    {k:'Equal', l:'='}, {k:'Backspace', l:'⌫'},
+    {k:'Insert', l:'Ins'}, {k:'Home', l:'Home'}, {k:'PageUp', l:'PgUp'}
   ],
-  // 行 3: Tab + QWERTY... + 小键盘 /
+  // 行 3: QWERTY
   [
     {k:'Tab', l:'Tab'}, {k:'KeyQ', l:'Q'}, {k:'KeyW', l:'W'}, {k:'KeyE', l:'E'}, {k:'KeyR', l:'R'},
     {k:'KeyT', l:'T'}, {k:'KeyY', l:'Y'}, {k:'KeyU', l:'U'}, {k:'KeyI', l:'I'}, {k:'KeyO', l:'O'},
     {k:'KeyP', l:'P'}, {k:'BracketLeft', l:'['}, {k:'BracketRight', l:']'}, {k:'Backslash', l:'\\'},
-    {k:'Delete', l:'Del'}, {k:'End', l:'End'}, {k:'PageDown', l:'PgDn'},
+    {k:'Delete', l:'Del'}, {k:'End', l:'End'}, {k:'PageDown', l:'PgDn'}
   ],
-  // 行 4: Caps + ASDF... + 小键盘 7 8 9 +
+  // 行 4: ASDF
   [
     {k:'CapsLock', l:'Caps'}, {k:'KeyA', l:'A'}, {k:'KeyS', l:'S'}, {k:'KeyD', l:'D'}, {k:'KeyF', l:'F'},
     {k:'KeyG', l:'G'}, {k:'KeyH', l:'H'}, {k:'KeyJ', l:'J'}, {k:'KeyK', l:'K'}, {k:'KeyL', l:'L'},
-    {k:'Semicolon', l:';'}, {k:'Quote', l:"'"}, {k:'Enter', l:'Enter'},
-    {k:'Numpad7', l:'7'}, {k:'Numpad8', l:'8'}, {k:'Numpad9', l:'9'}, {k:'NumpadAdd', l:'+'},
+    {k:'Semicolon', l:';'}, {k:'Quote', l:"'"}, {k:'Enter', l:'Enter'}
   ],
-  // 行 5: Shift + ZXCV... + 小键盘 4 5 6 -
+  // 行 5: ZXCV
   [
     {k:'ShiftLeft', l:'Shift'}, {k:'KeyZ', l:'Z'}, {k:'KeyX', l:'X'}, {k:'KeyC', l:'C'}, {k:'KeyV', l:'V'},
     {k:'KeyB', l:'B'}, {k:'KeyN', l:'N'}, {k:'KeyM', l:'M'}, {k:'Comma', l:','}, {k:'Period', l:'.'},
-    {k:'Slash', l:'/'}, {k:'ShiftRight', l:'Shift'},
-    {k:'Numpad4', l:'4'}, {k:'Numpad5', l:'5'}, {k:'Numpad6', l:'6'}, {k:'NumpadSubtract', l:'-'},
+    {k:'Slash', l:'/'}, {k:'ShiftRight', l:'Shift'}
   ],
-  // 行 6: Ctrl + Win + Alt + Space + Alt + Win + Menu + Ctrl + 方向键 + 小键盘 1 2 3
+  // 行 6: 底部控制 + 方向 + 小键盘
   [
     {k:'ControlLeft', l:'Ctrl'}, {k:'MetaLeft', l:'Win'}, {k:'AltLeft', l:'Alt'},
-    {k:'Space', l:'Space', flex:'4'},
+    {k:'Space', l:'Space', flex:'3'},
     {k:'AltRight', l:'Alt'}, {k:'MetaRight', l:'Win'}, {k:'ContextMenu', l:'Menu'}, {k:'ControlRight', l:'Ctrl'},
     {k:'ArrowLeft', l:'←'}, {k:'ArrowDown', l:'↓'}, {k:'ArrowRight', l:'→'},
-    {k:'Numpad1', l:'1'}, {k:'Numpad2', l:'2'}, {k:'Numpad3', l:'3'}, {k:'NumpadEnter', l:'Enter'},
+    {k:'Numpad7', l:'7'}, {k:'Numpad8', l:'8'}, {k:'Numpad9', l:'9'}, {k:'NumpadAdd', l:'+'}
   ],
-  // 行 7: 方向键上 + 小键盘 0 .
+  // 行 7: 小键盘补充 + 上方向
   [
+    {k:'NumLock', l:'Num'},
     {k:'ArrowUp', l:'↑'},
-    {k:'NumLock', l:'Num'}, {k:'Numpad0', l:'0'}, {k:'NumpadDecimal', l:'.'},
-    {k:'NumpadDivide', l:'/'},
+    {k:'Numpad4', l:'4'}, {k:'Numpad5', l:'5'}, {k:'Numpad6', l:'6'}, {k:'NumpadSubtract', l:'-'},
+    {k:'Numpad1', l:'1'}, {k:'Numpad2', l:'2'}, {k:'Numpad3', l:'3'}, {k:'NumpadEnter', l:'Enter'}
   ],
+  // 行 8: 小键盘底部
+  [
+    {k:'Numpad0', l:'0'}, {k:'NumpadDecimal', l:'.'}, {k:'NumpadDivide', l:'/'}
+  ]
 ];
 
 function initVK() {
-  // 清空原有
   vkBody.innerHTML = '';
   vkLayout.forEach(row => {
     const rowDiv = document.createElement('div');
     rowDiv.style.display = 'flex';
     rowDiv.style.width = '100%';
-    rowDiv.style.gap = '3px';
-    rowDiv.style.marginBottom = '3px';
+    rowDiv.style.gap = '2px';
+    rowDiv.style.marginBottom = '2px';
     row.forEach(item => {
       const btn = document.createElement('button');
       btn.className = 'vk-btn';
@@ -970,36 +960,36 @@ $('vk-close').onclick = () => { vkPanel.style.display = 'none'; vkVisible = fals
     logEl.scrollTop = logEl.scrollHeight; 
   } catch(e) {}
 
-  log('C7 就绪 (带全尺寸虚拟键盘)');
+  log('C7 就绪 (紧凑全尺寸虚拟键盘)');
   screenWrap.addEventListener('click', () => { const c = screenWrap.querySelector('canvas'); if (c) c.focus(); });
 })();
 </script>
 
 <style>
-/* 虚拟键盘样式 — 全尺寸 108 键 */
+/* 紧凑型虚拟键盘样式 */
 #vk-panel {
   position: fixed; z-index: 9999; background: rgba(20, 20, 20, 0.96);
-  border: 2px solid #444; border-radius: 8px; display: none;
-  flex-direction: column; padding: 8px; resize: both; overflow: hidden;
-  min-width: 820px; min-height: 340px; box-shadow: 0 8px 24px rgba(0,0,0,0.8);
-  top: 60px; left: 80px;
+  border: 2px solid #444; border-radius: 6px; display: none;
+  flex-direction: column; padding: 5px; resize: both; overflow: hidden;
+  min-width: 520px; min-height: 250px; max-width: 700px; max-height: 420px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.8);
+  top: 50px; left: 50px;
 }
 #vk-header {
-  height: 24px; cursor: move; background: #111; border-radius: 4px;
-  margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;
-  padding: 0 8px; font-size: 12px; color: #888; user-select: none;
+  height: 20px; cursor: move; background: #111; border-radius: 3px;
+  margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 6px; font-size: 11px; color: #888; user-select: none;
 }
 #vk-close { cursor: pointer; color: #f44747; font-weight: bold; }
 #vk-close:hover { color: #ff8888; }
-#vk-body { display: flex; flex-wrap: wrap; gap: 3px; flex: 1; align-content: flex-start; overflow-y: auto; }
+#vk-body { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; align-content: flex-start; overflow-y: auto; }
 .vk-btn {
-  background: #2a2a2a; color: #ccc; border: 1px solid #444; border-radius: 4px;
-  padding: 4px 2px; font-family: monospace; font-size: 11px; cursor: pointer;
+  background: #2a2a2a; color: #ccc; border: 1px solid #444; border-radius: 3px;
+  padding: 1px 2px; font-family: monospace; font-size: 10px; cursor: pointer;
   user-select: none; display: flex; align-items: center; justify-content: center;
-  min-width: 26px; height: 28px; flex: 1 0 26px; white-space: nowrap;
+  min-width: 24px; height: 22px; flex: 1 0 24px; white-space: nowrap;
 }
 .vk-btn:active { background: #4ec9b0; color: #000; border-color: #4ec9b0; }
-.vk-btn[data-wide] { flex: 2 0 52px; }
 </style>
 </body>
 </html>
